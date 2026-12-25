@@ -3,7 +3,17 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { expandHome, runScript, sshEnv, sshError, sshOptions, sshPath } from "./ssh";
-import { dataDir, keyPassphraseFile, keysDir, readServers, saveServerPatch, type StoredServer } from "./store";
+import {
+  IS_WINDOWS,
+  dataDir,
+  keyPassphraseFile,
+  keysDir,
+  readServers,
+  saveServerPatch,
+  windowsAskpassAlways,
+  type StoredServer,
+} from "./store";
+import { shellText, st } from "./i18n";
 
 /**
  * Private keys never leave the Paseo host: the client can import or generate them, but only the
@@ -55,8 +65,9 @@ function withAskpass<T>(secret: string | null, fn: (env: NodeJS.ProcessEnv) => P
   if (secret !== null) {
     const pw = join(dir, "pw");
     writeFileSync(pw, secret, { mode: 0o600 });
-    const ap = join(dir, "askpass.sh");
-    writeFileSync(ap, `#!/bin/sh\ncat '${pw.replace(/'/g, "'\\''")}'\n`, { mode: 0o700 });
+    const ap = join(dir, IS_WINDOWS ? "askpass.cmd" : "askpass.sh");
+    const script = IS_WINDOWS ? windowsAskpassAlways(pw) : `#!/bin/sh\ncat '${pw.replace(/'/g, "'\\''")}'\n`;
+    writeFileSync(ap, script, { mode: 0o700 });
     env.SSH_ASKPASS = ap;
     env.SSH_ASKPASS_REQUIRE = "force";
     env.DISPLAY = process.env.DISPLAY || ":0";
@@ -66,8 +77,10 @@ function withAskpass<T>(secret: string | null, fn: (env: NodeJS.ProcessEnv) => P
 
 function run(cmd: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs = 60_000): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
-    // detached: no controlling terminal, so OpenSSH tools use SSH_ASKPASS.
-    const child = spawn(cmd, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    // detached: no controlling terminal, so OpenSSH tools use SSH_ASKPASS. Not on Windows: a
+    // detached process has no console, and the .cmd askpass would then open a console window.
+    // There SSH_ASKPASS_REQUIRE=force is enough.
+    const child = spawn(cmd, args, { env, detached: !IS_WINDOWS, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     let err = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
@@ -182,14 +195,14 @@ export function listKeys(): KeyInfo[] {
 export function resolveKey(id: string): { path: string; source: KeyInfo["source"] } {
   if (id.startsWith("ssh:")) {
     const file = id.slice(4);
-    if (!ID_RE.test(file)) throw new Error("Clé invalide");
+    if (!ID_RE.test(file)) throw new Error(st("keyInvalid"));
     const path = join(homedir(), ".ssh", file);
-    if (!existsSync(path)) throw new Error("Clé introuvable");
+    if (!existsSync(path)) throw new Error(st("keyNotFound"));
     return { path, source: "ssh-dir" };
   }
-  if (!ID_RE.test(id)) throw new Error("Clé invalide");
+  if (!ID_RE.test(id)) throw new Error(st("keyInvalid"));
   const path = join(keysDir(), id);
-  if (!existsSync(path)) throw new Error("Clé introuvable");
+  if (!existsSync(path)) throw new Error(st("keyNotFound"));
   return { path, source: "plugin" };
 }
 
@@ -207,9 +220,9 @@ async function derivePublic(path: string, passphrase: string | null): Promise<st
   const res = await withAskpass(passphrase ?? "", (env) => run("ssh-keygen", ["-y", "-f", path], env));
   if (res.code !== 0) {
     if (/incorrect passphrase|bad passphrase/i.test(res.err)) {
-      throw new Error(passphrase ? "Phrase de passe incorrecte." : "Cette clé est protégée : saisissez sa phrase de passe.");
+      throw new Error(st(passphrase ? "passphraseWrong" : "passphraseRequired"));
     }
-    throw new Error(`Clé privée invalide : ${res.err || "format non reconnu"}`);
+    throw new Error(st("privateKeyInvalid", { detail: res.err || st("formatUnknown") }));
   }
   return res.out.trim();
 }
@@ -217,7 +230,8 @@ async function derivePublic(path: string, passphrase: string | null): Promise<st
 let puttygenCache: { at: number; value: boolean } | null = null;
 export function hasPuttygen(): boolean {
   if (puttygenCache && Date.now() - puttygenCache.at < 60_000) return puttygenCache.value;
-  const value = spawnSync("sh", ["-c", "command -v puttygen"], { encoding: "utf8" }).status === 0;
+  // PuTTYgen for Windows is a GUI program without the command-line conversion used here.
+  const value = !IS_WINDOWS && spawnSync("sh", ["-c", "command -v puttygen"], { encoding: "utf8" }).status === 0;
   puttygenCache = { at: Date.now(), value };
   return value;
 }
@@ -233,14 +247,14 @@ export async function importKey(input: {
   let raw = input.privateKey ?? "";
   if (!raw && input.path) {
     const src = expandHome(input.path.trim());
-    if (!existsSync(src)) throw new Error(`Fichier introuvable sur l'hôte Paseo : ${src}`);
+    if (!existsSync(src)) throw new Error(st("fileNotFoundOnHost", { path: src }));
     raw = readFileSync(src, "utf8");
   }
-  if (!raw.trim()) throw new Error("Aucune clé fournie");
+  if (!raw.trim()) throw new Error(st("noKeyProvided"));
   let text = raw.replace(/\r\n?/g, "\n").trim() + "\n";
-  if (text.length > 64 * 1024) throw new Error("Fichier trop volumineux pour une clé privée.");
+  if (text.length > 64 * 1024) throw new Error(st("keyFileTooLarge"));
   if (/^ssh-(rsa|ed25519|dss)|^ecdsa-sha2|^sk-/.test(text)) {
-    throw new Error("Ceci est une clé PUBLIQUE. Importez le fichier de la clé privée (sans .pub).");
+    throw new Error(st("publicKeyGiven"));
   }
   const id = uniqueId(input.name);
   const path = join(keysDir(), id);
@@ -248,7 +262,7 @@ export async function importKey(input: {
   try {
     if (text.startsWith("PuTTY-User-Key-File")) {
       if (!hasPuttygen()) {
-        throw new Error("Clé PuTTY (.ppk) : installez puttygen sur l'hôte Paseo (sudo apt install putty-tools) puis réessayez.");
+        throw new Error(st("puttygenMissing"));
       }
       await withAskpass(null, async () => {
         const dir = mkdtempSync(join(dataDir(), "tmp-"));
@@ -263,7 +277,7 @@ export async function importKey(input: {
             args.push("--old-passphrase", pf, "--new-passphrase", pf);
           }
           const res = await run("puttygen", args, process.env);
-          if (res.code !== 0) throw new Error(`Conversion PuTTY impossible : ${res.err || "phrase de passe ?"}`);
+          if (res.code !== 0) throw new Error(st("puttyConversionFailed", { detail: res.err || st("puttyPassphraseHint") }));
           chmodSync(path, 0o600);
         } finally {
           rmSync(dir, { recursive: true, force: true });
@@ -271,7 +285,7 @@ export async function importKey(input: {
       });
     } else {
       if (!/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text)) {
-        throw new Error("Format non reconnu : attendu une clé OpenSSH / PEM (-----BEGIN ... PRIVATE KEY-----) ou PuTTY (.ppk).");
+        throw new Error(st("keyFormatUnknown"));
       }
       writeFileSync(path, text, { mode: 0o600 });
       chmodSync(path, 0o600);
@@ -304,7 +318,7 @@ export async function generateKey(input: {
   const res = await withAskpass(input.passphrase ?? "", (env) => run("ssh-keygen", args, env));
   if (res.code !== 0 || !existsSync(path)) {
     for (const f of [path, `${path}.pub`]) rmSync(f, { force: true });
-    throw new Error(`Génération impossible : ${res.err}`);
+    throw new Error(st("keyGenerateFailed", { detail: res.err }));
   }
   chmodSync(path, 0o600);
   writeFileSync(`${path}.json`, JSON.stringify({ name: input.name.trim(), createdAt: Date.now(), origin: "generated" }), { mode: 0o600 });
@@ -328,7 +342,7 @@ export function deleteKey(id: string, detach: boolean) {
   const abs = expandHome(path);
   const users = readServers().filter((s) => s.identityFile && expandHome(s.identityFile) === abs);
   if (users.length && !detach) {
-    throw new Error(`Clé utilisée par : ${users.map((s) => s.name).join(", ")}.`);
+    throw new Error(st("keyInUse", { names: users.map((s) => s.name).join(", ") }));
   }
   for (const s of users) saveServerPatch(s.id, { identityFile: undefined });
   storePassphrase(path, null);
@@ -350,7 +364,7 @@ export interface KeyOpResult {
 function publicLine(path: string): { line: string; blob: string } {
   const line = readFileSync(`${path}.pub`, "utf8").trim().split("\n")[0]!;
   const parts = line.split(/\s+/);
-  if (parts.length < 2) throw new Error("Clé publique illisible");
+  if (parts.length < 2) throw new Error(st("publicKeyUnreadable"));
   return { line, blob: parts[1]! };
 }
 
@@ -364,8 +378,9 @@ chmod 600 "$f"
 if [ -s "$f" ] && [ -n "$(tail -c 1 "$f")" ]; then printf '\n' >> "$f"; fi
 if grep -qF -- "$b" "$f"; then echo present; else printf '%s\\n' "$k" >> "$f" && echo added; fi`;
 
-const REVOKE = `b="$1"; f="$HOME/.ssh/authorized_keys"
-[ \${#b} -ge 40 ] || { echo "cle invalide" >&2; exit 2; }
+/** Built per call: the error message follows the app language. */
+const revokeScript = () => `b="$1"; f="$HOME/.ssh/authorized_keys"
+[ \${#b} -ge 40 ] || { echo "${shellText("revokeBlobInvalid")}" >&2; exit 2; }
 [ -f "$f" ] || { echo absent; exit 0; }
 grep -qF -- "$b" "$f" || { echo absent; exit 0; }
 t="$f.paseo.$$"; grep -vF -- "$b" "$f" > "$t"; cat "$t" > "$f"; rm -f "$t"; echo removed`;
@@ -375,7 +390,7 @@ async function eachServer(serverIds: string[], fn: (s: StoredServer) => Promise<
   return Promise.all(
     serverIds.map(async (id) => {
       const s = all.find((x) => x.id === id);
-      if (!s) return { id, name: id, ok: false, message: "Session introuvable" };
+      if (!s) return { id, name: id, ok: false, message: st("sessionNotFound") };
       try {
         return { id, name: s.name, ok: true, message: await fn(s) };
       } catch (err) {
@@ -422,13 +437,13 @@ export async function publishKey(id: string, serverIds: string[], setAsIdentity:
   const { line, blob } = publicLine(path);
   return eachServer(serverIds, async (server) => {
     const res = await runScript(server, PUBLISH, [blob], { input: `${line}\n`, timeoutMs: 30_000 });
-    if (res.code !== 0) throw sshError(res, "Publication impossible");
+    if (res.code !== 0) throw sshError(res, st("publishFailed"));
     const state = res.stdout.toString().trim();
     const works = await checkWithKey(server, path);
     if (setAsIdentity && works) saveServerPatch(server.id, { identityFile: path });
-    const head = state === "present" ? "Déjà présente" : "Ajoutée à ~/.ssh/authorized_keys";
-    if (works) return `${head}. Connexion par clé vérifiée${setAsIdentity ? ", clé associée à la session" : ""}.`;
-    return `${head}. Connexion par clé non vérifiée (clé protégée sans phrase mémorisée, ou serveur qui refuse les clés).`;
+    const status = st(state === "present" ? "keyAlreadyPresent" : "keyAdded");
+    if (works) return st(setAsIdentity ? "keyLoginVerifiedLinked" : "keyLoginVerified", { status });
+    return st("keyLoginUnverified", { status });
   });
 }
 
@@ -437,18 +452,18 @@ export async function revokeKey(id: string, serverIds: string[]) {
   const { blob } = publicLine(path);
   return eachServer(serverIds, async (server) => {
     if (server.identityFile && expandHome(server.identityFile) === path) {
-      throw new Error("Cette session se connecte avec cette clé : changez d'abord sa clé, sinon vous perdriez l'accès.");
+      throw new Error(st("revokeWouldLockOut"));
     }
-    const res = await runScript(server, REVOKE, [blob], { timeoutMs: 30_000 });
-    if (res.code !== 0) throw sshError(res, "Révocation impossible");
-    return res.stdout.toString().trim() === "removed" ? "Retirée de authorized_keys" : "N'était pas présente";
+    const res = await runScript(server, revokeScript(), [blob], { timeoutMs: 30_000 });
+    if (res.code !== 0) throw sshError(res, st("revokeFailed"));
+    return st(res.stdout.toString().trim() === "removed" ? "keyRemoved" : "keyWasAbsent");
   });
 }
 
 export async function checkKey(id: string, serverIds: string[]) {
   const { path } = resolveKey(id);
   return eachServer(serverIds, async (server) => {
-    if (!(await checkWithKey(server, path))) throw new Error("Refusée (ou phrase de passe non mémorisée)");
-    return "Acceptée";
+    if (!(await checkWithKey(server, path))) throw new Error(st("keyRefused"));
+    return st("keyAccepted");
   });
 }

@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import type { Run as RunData, Screen as ScreenData } from "../shared/rpc";
 import { isPinned, onExit, onOutput } from "./term-features";
+import { st } from "./i18n";
 
 /**
  * A faithful copy of each Paseo terminal shown in the SSH page, like the one MobaXterm draws:
@@ -73,7 +74,7 @@ function hostRequire(): NodeJS.Require {
       lastError = err;
     }
   }
-  throw new Error(`Modules Paseo introuvables pour l'émulation du terminal (${String(lastError)})`);
+  throw new Error(st("emulatorModulesMissing", { error: String(lastError) }));
 }
 
 async function connectHost(): Promise<Host> {
@@ -88,7 +89,7 @@ async function connectHost(): Promise<Host> {
   const Terminal = xterm.Terminal ?? xterm.default?.Terminal;
   const home: string = process.env.PASEO_HOME || control.resolvePaseoHome(process.env);
   const listen: string | undefined = (await control.readDaemonInstance(home))?.listen;
-  if (!listen) throw new Error("Adresse du daemon Paseo introuvable");
+  if (!listen) throw new Error(st("daemonAddressNotFound"));
   let url: string;
   let socketPath: string | undefined;
   if (listen.startsWith("unix://") || listen.startsWith("/")) {
@@ -252,7 +253,7 @@ async function createMirror(terminalId: string): Promise<Mirror> {
                 bump(m);
                 resolveReady();
               } else if (name === "error") {
-                m.failed = String(payload?.userMessage ?? payload?.message ?? "Terminal introuvable");
+                m.failed = String(payload?.userMessage ?? payload?.message ?? st("terminalNotFound"));
                 bump(m);
                 resolveReady();
               }

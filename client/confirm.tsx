@@ -1,6 +1,7 @@
 import { Modal } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
+import { tr, useT } from "./i18n";
 import { createStore, useLinger, useStore, type Styles } from "./util";
 import { Btn, Check } from "./widgets";
 
@@ -23,7 +24,7 @@ interface ConfirmRequest {
 const requestStore = createStore<ConfirmRequest | null>(null);
 let nextId = 1;
 
-export function askConfirm(title: string, message: string, confirmLabel = "Confirmer", onDontAsk?: () => void): Promise<boolean> {
+export function askConfirm(title: string, message: string, confirmLabel = tr("common.confirm"), onDontAsk?: () => void): Promise<boolean> {
   return new Promise((resolve) => {
     const previous = requestStore.get();
     previous?.resolve(false);
@@ -37,6 +38,7 @@ const hostsStore = createStore(0);
 let nextHost = 1;
 
 export function ConfirmHost({ s }: { s: Styles }) {
+  const t = useT();
   const me = useRef(0);
   if (!me.current) me.current = nextHost++;
   useEffect(() => {
@@ -68,10 +70,10 @@ export function ConfirmHost({ s }: { s: Styles }) {
           </Text>
         ))}
         {shown.onDontAsk ? (
-          <Check s={s.modal} checked={dontAsk} onToggle={() => setDontAsk(!dontAsk)} label="Ne plus demander (réactivable dans les paramètres du plugin)" />
+          <Check s={s.modal} checked={dontAsk} onToggle={() => setDontAsk(!dontAsk)} label={t("terminal.confirm.dontAsk")} />
         ) : null}
         <View style={[s.modal.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Btn s={s.modal} label="Annuler" onPress={() => answer(false)} />
+          <Btn s={s.modal} label={t("common.cancel")} onPress={() => answer(false)} />
           <Btn s={s.modal} primary icon="Check" label={shown.confirmLabel} onPress={() => answer(true)} />
         </View>
       </Modal.Content>

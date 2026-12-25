@@ -5,6 +5,7 @@ import { Platform, Pressable, ScrollView, Text, View, type TextInput as NativeTe
 import { useRpc } from "@getpaseo/plugin/client";
 import { terminalMouseRpc, terminalScreenRpc, terminalSearchRpc, type Run, type Screen } from "../shared/rpc";
 import { Icon } from "@getpaseo/plugin/client/ui";
+import { useT } from "./i18n";
 import { keyToData, type KeyEventLike } from "./keys";
 import { useVisible } from "./visibility";
 import { errorMessage, MONO, MONO_SURFACE, webProps, type Styles } from "./util";
@@ -85,28 +86,35 @@ function MobileKeys({
   onZoom?: (delta: number) => void;
   onSearch(): void;
 }) {
+  const t = useT();
   const arrow = (c: string) => (appCursor ? `\x1bO${c}` : `\x1b[${c}`);
-  const keys: { label: string; icon?: string; active?: boolean; press(): void }[] = [
-    { label: "", icon: keyboardOpen ? "KeyboardOff" : "Keyboard", active: keyboardOpen, press: onToggleKeyboard },
-    { label: "Échap", press: () => onKey("\x1b") },
+  const keys: { label: string; icon?: string; a11y?: string; active?: boolean; press(): void }[] = [
+    {
+      label: "",
+      icon: keyboardOpen ? "KeyboardOff" : "Keyboard",
+      a11y: keyboardOpen ? t("terminal.view.hideKeyboard") : t("terminal.view.showKeyboard"),
+      active: keyboardOpen,
+      press: onToggleKeyboard,
+    },
+    { label: t("terminal.view.keyEsc"), press: () => onKey("\x1b") },
     { label: "Tab", press: () => onKey("\t") },
     { label: "Ctrl", active: ctrl, press: onToggleCtrl },
     { label: "Alt", active: alt, press: onToggleAlt },
-    { label: "", icon: "ArrowLeft", press: () => onKey(arrow("D")) },
-    { label: "", icon: "ArrowUp", press: () => onKey(arrow("A")) },
-    { label: "", icon: "ArrowDown", press: () => onKey(arrow("B")) },
-    { label: "", icon: "ArrowRight", press: () => onKey(arrow("C")) },
+    { label: "", icon: "ArrowLeft", a11y: t("terminal.view.arrowLeft"), press: () => onKey(arrow("D")) },
+    { label: "", icon: "ArrowUp", a11y: t("terminal.view.arrowUp"), press: () => onKey(arrow("A")) },
+    { label: "", icon: "ArrowDown", a11y: t("terminal.view.arrowDown"), press: () => onKey(arrow("B")) },
+    { label: "", icon: "ArrowRight", a11y: t("terminal.view.arrowRight"), press: () => onKey(arrow("C")) },
     { label: "^C", press: () => onKey("\x03") },
     { label: "|", press: () => onKey("|") },
     { label: "/", press: () => onKey("/") },
     { label: "-", press: () => onKey("-") },
     { label: "~", press: () => onKey("~") },
-    { label: "", icon: "ClipboardPaste", press: onPaste },
-    { label: "", icon: "Search", press: onSearch },
+    { label: "", icon: "ClipboardPaste", a11y: t("terminal.view.paste"), press: onPaste },
+    { label: "", icon: "Search", a11y: t("terminal.view.search"), press: onSearch },
     ...(onZoom
       ? [
-          { label: "A-", press: () => onZoom(-1) },
-          { label: "A+", press: () => onZoom(1) },
+          { label: "A-", a11y: t("terminal.view.zoomOut"), press: () => onZoom(-1) },
+          { label: "A+", a11y: t("terminal.view.zoomIn"), press: () => onZoom(1) },
         ]
       : []),
   ];
@@ -122,7 +130,7 @@ function MobileKeys({
         <Pressable
           key={i}
           accessibilityRole="button"
-          accessibilityLabel={k.label || k.icon}
+          accessibilityLabel={k.a11y || k.label || k.icon}
           onPress={k.press}
           // Keep the focus (and the soft keyboard) on the typing field.
           {...webProps({ onMouseDown: (e: { preventDefault(): void }) => e.preventDefault() })}
@@ -298,6 +306,7 @@ export function TerminalView({
   const live = active && onScreen;
   const mouseRpc = useRpc(terminalMouseRpc);
   const toast = useToast();
+  const t = useT();
   const [screen, setScreen] = useState<Screen | null>(() => lastScreens.get(terminal.id) ?? null);
   const [mode, setMode] = useState<"emulated" | "capture">("emulated");
   const [error, setError] = useState<string | null>(null);
@@ -442,7 +451,8 @@ export function TerminalView({
           }
         } catch (err) {
           if (stopped) return;
-          if (/not found|introuvable/i.test(errorMessage(err))) {
+          // Terminal gone: daemon message (English) or the server's terminalNotFound in fr/ko.
+          if (/not found|introuvable|터미널을 찾을 수 없/i.test(errorMessage(err))) {
             onGone?.();
             return;
           }
@@ -518,7 +528,7 @@ export function TerminalView({
 
   const pasteClipboard = async () => {
     const text = await readClipboard();
-    if (text === null) toast.show("Le navigateur bloque la lecture du presse-papiers : utilisez Ctrl+V.", { variant: "warning" });
+    if (text === null) toast.show(t("terminal.view.clipboardBlocked"), { variant: "warning" });
     else paste(text);
     input.current?.focus();
   };
@@ -742,7 +752,7 @@ export function TerminalView({
             ref={searchInput}
             value={query}
             onChangeText={setQuery}
-            placeholder="Rechercher..."
+            placeholder={t("terminal.view.searchPlaceholder")}
             placeholderTextColor={s.c.foregroundMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -786,10 +796,10 @@ export function TerminalView({
           style={{ position: "absolute", right: 10, bottom: 8, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: s.c.surface2, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: s.c.border }}
         >
           <Text style={{ color: s.c.foreground, fontSize: 11 }}>
-            Historique : -{screen.scroll} / {screen.maxScroll} lignes
+            {t("terminal.view.history", { scroll: screen.scroll, max: screen.maxScroll })}
           </Text>
           <Text onPress={() => setScroll(0)} style={{ color: s.x.blue, fontSize: 11, fontWeight: "600" }}>
-            Revenir en bas
+            {t("terminal.view.backToBottom")}
           </Text>
         </View>
       ) : null}
@@ -840,7 +850,7 @@ export function TerminalView({
           autoCapitalize="none"
           autoCorrect={false}
           spellCheck={false}
-          accessibilityLabel="Saisie du terminal"
+          accessibilityLabel={t("terminal.view.input")}
           style={
             Platform.OS === "web"
               ? { position: "absolute", left: 0, bottom: 0, width: 1, height: 1, opacity: 0 }
@@ -913,9 +923,9 @@ export function TerminalView({
         autoCorrect={false}
         autoComplete="off"
         spellCheck={false}
-        placeholder="Toucher ici pour taper"
+        placeholder={t("terminal.view.tapToType")}
         placeholderTextColor={s.c.foregroundMuted}
-        accessibilityLabel="Saisie du terminal"
+        accessibilityLabel={t("terminal.view.input")}
         // Invisible: it only receives the keyboard (a tap on the terminal or the keyboard key focuses it).
         // fontSize 16 keeps iOS from zooming the page when it gets the focus.
         style={{ position: "absolute", left: 0, bottom: 0, width: 2, height: 2, opacity: 0, fontSize: 16, color: "transparent" }}

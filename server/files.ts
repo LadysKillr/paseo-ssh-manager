@@ -5,12 +5,14 @@ import { basename, dirname, join, posix } from "node:path";
 import type { FileEntry } from "../shared/rpc";
 import { expandHome, runScript, sshEnv, sshError, sshOptions, sshPath, q } from "./ssh";
 import { dataDir, type StoredServer } from "./store";
+import { shellText, st } from "./i18n";
 
 /** Shell prelude: resolve "~" and "" in $1 into an absolute path, stored in $p. */
 const RESOLVE = `p="$1"; case "$p" in "") p="$HOME" ;; "~") p="$HOME" ;; "~/"*) p="$HOME/\${p#\\~/}" ;; esac;`;
 
-const LIST_SCRIPT = `${RESOLVE}
-cd "$p" 2>/dev/null || { echo "Dossier inaccessible : $p" >&2; exit 2; }
+/** Built per call: the error message follows the app language. */
+const listScript = () => `${RESOLVE}
+cd "$p" 2>/dev/null || { echo "${shellText("dirInaccessible", { path: "$p" })}" >&2; exit 2; }
 pwd; printf '\\000'
 if find . -maxdepth 0 -printf '' >/dev/null 2>&1; then
   find . -mindepth 1 -maxdepth 1 -printf '%y\\t%Y\\t%s\\t%T@\\t%m\\t%u\\t%l\\t%f\\000' 2>/dev/null
@@ -33,8 +35,8 @@ function mapType(y: string): FileEntry["type"] {
 }
 
 export async function listDir(server: StoredServer, path: string): Promise<{ path: string; entries: FileEntry[] }> {
-  const res = await runScript(server, LIST_SCRIPT, [path], { timeoutMs: 30_000 });
-  if (res.code !== 0) throw sshError(res, "Impossible de lister le dossier");
+  const res = await runScript(server, listScript(), [path], { timeoutMs: 30_000 });
+  if (res.code !== 0) throw sshError(res, st("listDirFailed"));
   const parts = res.stdout.toString("utf8").split("\0");
   const cwd = (parts.shift() ?? "").trim();
   const entries: FileEntry[] = [];
@@ -67,12 +69,12 @@ export async function listDir(server: StoredServer, path: string): Promise<{ pat
 const MAX_TEXT = 5 * 1024 * 1024;
 
 export async function readText(server: StoredServer, path: string) {
-  const script = `${RESOLVE} [ -f "$p" ] || { echo "Fichier introuvable" >&2; exit 2; }; s=$(wc -c < "$p"); printf '%s\\n' "$s"; [ "$s" -le ${MAX_TEXT} ] && cat "$p"; exit 0`;
+  const script = `${RESOLVE} [ -f "$p" ] || { echo "${shellText("fileNotFound")}" >&2; exit 2; }; s=$(wc -c < "$p"); printf '%s\\n' "$s"; [ "$s" -le ${MAX_TEXT} ] && cat "$p"; exit 0`;
   const res = await runScript(server, script, [path], { timeoutMs: 60_000 });
-  if (res.code !== 0) throw sshError(res, "Lecture impossible");
+  if (res.code !== 0) throw sshError(res, st("readFailed"));
   const nl = res.stdout.indexOf(10);
   const size = Number(res.stdout.subarray(0, nl).toString().trim()) || 0;
-  if (size > MAX_TEXT) throw new Error("Fichier trop volumineux pour l'éditeur (5 Mo max). Téléchargez-le.");
+  if (size > MAX_TEXT) throw new Error(st("fileTooLargeForEditor"));
   const body = res.stdout.subarray(nl + 1);
   const binary = body.subarray(0, 8192).includes(0);
   return { text: binary ? "" : body.toString("utf8"), size, binary };
@@ -80,13 +82,13 @@ export async function readText(server: StoredServer, path: string) {
 
 export async function writeText(server: StoredServer, path: string, text: string) {
   const res = await runScript(server, `${RESOLVE} cat > "$p"`, [path], { input: Buffer.from(text, "utf8"), timeoutMs: 60_000 });
-  if (res.code !== 0) throw sshError(res, "Écriture impossible");
+  if (res.code !== 0) throw sshError(res, st("writeFailed"));
   return { ok: true };
 }
 
 function guardPath(path: string): void {
   const p = path.trim().replace(/\/+$/, "");
-  if (!p || p === "/" || p === "~" || p === "." || p === "..") throw new Error(`Chemin refusé : "${path}"`);
+  if (!p || p === "/" || p === "~" || p === "." || p === "..") throw new Error(st("pathRefused", { path }));
 }
 
 export async function fileAction(server: StoredServer, input: { action: string; [k: string]: unknown }) {
@@ -98,7 +100,7 @@ export async function fileAction(server: StoredServer, input: { action: string; 
       args = [String(input.path)];
       break;
     case "touch":
-      script = `${RESOLVE} [ -e "$p" ] && { echo "Le fichier existe déjà" >&2; exit 1; }; : > "$p"`;
+      script = `${RESOLVE} [ -e "$p" ] && { echo "${shellText("fileExists")}" >&2; exit 1; }; : > "$p"`;
       args = [String(input.path)];
       break;
     case "delete": {
@@ -110,33 +112,33 @@ export async function fileAction(server: StoredServer, input: { action: string; 
     }
     case "rename":
       guardPath(String(input.from));
-      script = `[ -e "$2" ] && { echo "La destination existe déjà" >&2; exit 1; }; mv -- "$1" "$2"`;
+      script = `[ -e "$2" ] && { echo "${shellText("destinationExists")}" >&2; exit 1; }; mv -- "$1" "$2"`;
       args = [String(input.from), String(input.to)];
       break;
     case "copy":
-      script = `[ -e "$2" ] && { echo "La destination existe déjà" >&2; exit 1; }; cp -a -- "$1" "$2"`;
+      script = `[ -e "$2" ] && { echo "${shellText("destinationExists")}" >&2; exit 1; }; cp -a -- "$1" "$2"`;
       args = [String(input.from), String(input.to)];
       break;
     case "chmod":
-      if (!/^[0-7]{3,4}$|^[ugoa]*[+-=][rwxXst]*$/.test(String(input.mode))) throw new Error("Mode invalide");
+      if (!/^[0-7]{3,4}$|^[ugoa]*[+-=][rwxXst]*$/.test(String(input.mode))) throw new Error(st("invalidMode"));
       script = `chmod ${q(String(input.mode))} -- "$1"`;
       args = [String(input.path)];
       break;
     default:
-      throw new Error("Action inconnue");
+      throw new Error(st("unknownAction"));
   }
   const res = await runScript(server, script, args, { timeoutMs: 120_000 });
-  if (res.code !== 0) throw sshError(res, "Opération impossible");
+  if (res.code !== 0) throw sshError(res, st("operationFailed"));
   return { ok: true };
 }
 
 export async function downloadChunk(server: StoredServer, path: string, offset: number, length: number) {
-  const script = `${RESOLVE} [ -f "$p" ] || { echo "Fichier introuvable" >&2; exit 2; }; s=$(wc -c < "$p"); printf '%s\\n' "$s"; tail -c +"$2" "$p" | head -c "$3"`;
+  const script = `${RESOLVE} [ -f "$p" ] || { echo "${shellText("fileNotFound")}" >&2; exit 2; }; s=$(wc -c < "$p"); printf '%s\\n' "$s"; tail -c +"$2" "$p" | head -c "$3"`;
   const res = await runScript(server, script, [path, String(offset + 1), String(length)], {
     timeoutMs: 120_000,
     maxBytes: length + 64,
   });
-  if (res.code !== 0) throw sshError(res, "Téléchargement impossible");
+  if (res.code !== 0) throw sshError(res, st("downloadFailed"));
   const nl = res.stdout.indexOf(10);
   const size = Number(res.stdout.subarray(0, nl).toString().trim()) || 0;
   return { base64: res.stdout.subarray(nl + 1).toString("base64"), size };
@@ -145,7 +147,7 @@ export async function downloadChunk(server: StoredServer, path: string, offset: 
 export async function uploadChunk(server: StoredServer, path: string, base64: string, append: boolean) {
   const script = append ? `${RESOLVE} cat >> "$p"` : `${RESOLVE} cat > "$p"`;
   const res = await runScript(server, script, [path], { input: Buffer.from(base64, "base64"), timeoutMs: 300_000 });
-  if (res.code !== 0) throw sshError(res, "Envoi impossible");
+  if (res.code !== 0) throw sshError(res, st("uploadFailed"));
   return { ok: true };
 }
 
@@ -180,7 +182,7 @@ export function transfer(
       remote.stdout!.pipe(local.stdin!);
     } else {
       if (!existsSync(src)) {
-        reject(new Error(`Introuvable sur l'hôte Paseo : ${src}`));
+        reject(new Error(st("notFoundOnHost", { path: src })));
         return;
       }
       statSync(src);
@@ -201,7 +203,7 @@ export function transfer(
       if (code !== 0) failed = true;
       pending -= 1;
       if (pending > 0) return;
-      if (failed) reject(new Error(errors.trim().split("\n").slice(-3).join(" / ") || "Transfert échoué"));
+      if (failed) reject(new Error(errors.trim().split("\n").slice(-3).join(" / ") || st("transferFailed")));
       else resolve({ ok: true, target });
     };
     remote.on("close", finish);
@@ -237,11 +239,11 @@ setInterval(() => {
 export function makeArchive(server: StoredServer, dir: string, names: string[]): Promise<{ token: string; name: string; size: number }> {
   return new Promise((resolve, reject) => {
     if (!names.length) {
-      reject(new Error("Rien à archiver"));
+      reject(new Error(st("nothingToArchive")));
       return;
     }
     const token = randomUUID();
-    const base = names.length === 1 ? names[0]! : posix.basename(dir) || "fichiers";
+    const base = names.length === 1 ? names[0]! : posix.basename(dir) || "files";
     const name = `${base.replace(/[^A-Za-z0-9._-]+/g, "_")}.tar.gz`;
     const file = join(archiveDir(), `${token}.tar.gz`);
     const out = createWriteStream(file, { mode: 0o600 });
@@ -258,7 +260,7 @@ export function makeArchive(server: StoredServer, dir: string, names: string[]):
       out.end(() => {
         if (code !== 0) {
           rmSync(file, { force: true });
-          reject(new Error(err.trim().split("\n").slice(-2).join(" / ") || "Archive impossible"));
+          reject(new Error(err.trim().split("\n").slice(-2).join(" / ") || st("archiveFailed")));
           return;
         }
         archives.set(token, { file, name, at: Date.now() });
@@ -270,7 +272,7 @@ export function makeArchive(server: StoredServer, dir: string, names: string[]):
 
 export function readArchive(token: string, offset: number, length: number): { base64: string; size: number; done: boolean } {
   const a = archives.get(token);
-  if (!a) throw new Error("Archive expirée");
+  if (!a) throw new Error(st("archiveExpired"));
   const size = statSync(a.file).size;
   const len = Math.max(0, Math.min(length, size - offset, 4 * 1024 * 1024));
   const buf = Buffer.alloc(len);
@@ -317,7 +319,7 @@ export function copyBetweenServers(
       if (code !== 0) failed = true;
       pending -= 1;
       if (pending) return;
-      if (failed) reject(new Error(errors.trim().split("\n").slice(-3).join(" / ") || "Copie échouée"));
+      if (failed) reject(new Error(errors.trim().split("\n").slice(-3).join(" / ") || st("copyFailed")));
       else resolve({ ok: true });
     };
     src.on("close", finish);

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { tunnelsActionRpc, tunnelsListRpc, tunnelsSaveRpc, type Server, type Tunnel, type TunnelState } from "../shared/rpc";
+import { useT, type T } from "./i18n";
 import { errorMessage, MONO, useLinger, type Styles } from "./util";
 import { confirmAction } from "./web";
 import { useVisible } from "./visibility";
@@ -13,19 +14,19 @@ const KEY = ["ssh-manager", "tunnels"];
 
 type Draft = Omit<Tunnel, "id"> & { id?: string };
 
-const TYPE_HELP: Record<Tunnel["type"], string> = {
-  local:
-    "Redirection locale (-L) : un port de l'hôte Paseo mène à une machine joignable depuis le serveur (ex. une base de données privée).",
-  remote: "Redirection distante (-R) : un port du serveur mène à une machine joignable depuis l'hôte Paseo.",
-  dynamic: "Proxy SOCKS (-D) : un port de l'hôte Paseo sert de proxy SOCKS5 qui sort par le serveur.",
-};
+function typeHelp(t: T, type: Tunnel["type"]): string {
+  if (type === "local") return t("sessions.tunnels.helpLocal");
+  if (type === "remote") return t("sessions.tunnels.helpRemote");
+  return t("sessions.tunnels.helpDynamic");
+}
 
-function describe(t: Tunnel, servers: readonly Server[]): string {
-  const via = servers.find((x) => x.id === t.serverId)?.name ?? "?";
-  const bind = `${t.bindAddress || "127.0.0.1"}:${t.bindPort}`;
-  if (t.type === "dynamic") return `SOCKS ${bind}  via ${via}`;
-  if (t.type === "local") return `${bind}  ->  ${t.destHost}:${t.destPort}  via ${via}`;
-  return `${via}:${bind}  ->  ${t.destHost}:${t.destPort} (hôte Paseo)`;
+function describe(t: T, tunnel: Tunnel, servers: readonly Server[]): string {
+  const via = servers.find((x) => x.id === tunnel.serverId)?.name ?? "?";
+  const bind = `${tunnel.bindAddress || "127.0.0.1"}:${tunnel.bindPort}`;
+  const viaText = t("sessions.via", { host: via });
+  if (tunnel.type === "dynamic") return `SOCKS ${bind}  ${viaText}`;
+  if (tunnel.type === "local") return `${bind}  ->  ${tunnel.destHost}:${tunnel.destPort}  ${viaText}`;
+  return `${via}:${bind}  ->  ${tunnel.destHost}:${tunnel.destPort} ${t("sessions.tunnels.paseoHost")}`;
 }
 
 function stateColor(s: Styles, st: TunnelState | undefined): string {
@@ -38,6 +39,7 @@ function stateColor(s: Styles, st: TunnelState | undefined): string {
 
 function TunnelForm({ s, open, draft, servers, onClose }: { s: Styles; open: boolean; draft: Draft; servers: readonly Server[]; onClose(): void }) {
   s = s.modal; // dialogs keep the Paseo theme
+  const t = useT();
   const save = useRpc(tunnelsSaveRpc);
   const qc = useQueryClient();
   const [d, setD] = useState<Draft>(draft);
@@ -47,10 +49,10 @@ function TunnelForm({ s, open, draft, servers, onClose }: { s: Styles; open: boo
     mutationFn: () => {
       const bp = Number(bindPort);
       const dp = d.type === "dynamic" ? 0 : Number(destPort);
-      if (!Number.isInteger(bp) || bp < 1 || bp > 65535) throw new Error("Port d'écoute invalide");
-      if (d.type !== "dynamic" && (!Number.isInteger(dp) || dp < 1 || dp > 65535)) throw new Error("Port de destination invalide");
-      if (d.type !== "dynamic" && !d.destHost.trim()) throw new Error("Hôte de destination manquant");
-      if (!d.serverId) throw new Error("Choisissez la session SSH qui porte le tunnel");
+      if (!Number.isInteger(bp) || bp < 1 || bp > 65535) throw new Error(t("sessions.tunnels.invalidListenPort"));
+      if (d.type !== "dynamic" && (!Number.isInteger(dp) || dp < 1 || dp > 65535)) throw new Error(t("sessions.tunnels.invalidDestPort"));
+      if (d.type !== "dynamic" && !d.destHost.trim()) throw new Error(t("sessions.tunnels.missingDestHost"));
+      if (!d.serverId) throw new Error(t("sessions.tunnels.chooseSession"));
       return save({ ...d, bindPort: bp, destPort: dp, destHost: d.type === "dynamic" ? "" : d.destHost.trim() });
     },
     onSuccess: () => {
@@ -73,22 +75,22 @@ function TunnelForm({ s, open, draft, servers, onClose }: { s: Styles; open: boo
     </View>
   );
   return (
-    <Modal title={draft.id ? `Modifier ${draft.name}` : "Nouveau tunnel SSH"} open={open} onOpenChange={(o) => !o && onClose()}>
+    <Modal title={draft.id ? t("sessions.tunnels.editTitle", { name: draft.name }) : t("sessions.tunnels.newTitle")} open={open} onOpenChange={(o) => !o && onClose()}>
       <Modal.Content>
         <Tabs<Tunnel["type"]>
           s={s}
           value={d.type}
           onChange={(type) => setD({ ...d, type })}
           options={[
-            { value: "local", label: "Local (-L)", icon: "ArrowRightToLine" },
-            { value: "remote", label: "Distant (-R)", icon: "ArrowLeftToLine" },
-            { value: "dynamic", label: "SOCKS (-D)", icon: "Globe" },
+            { value: "local", label: t("sessions.tunnels.tabLocal"), icon: "ArrowRightToLine" },
+            { value: "remote", label: t("sessions.tunnels.tabRemote"), icon: "ArrowLeftToLine" },
+            { value: "dynamic", label: t("sessions.tunnels.tabDynamic"), icon: "Globe" },
           ]}
         />
-        <Text style={s.small}>{TYPE_HELP[d.type]}</Text>
-        {field("Nom", d.name, (name) => setD({ ...d, name }), "Postgres prod")}
+        <Text style={s.small}>{typeHelp(t, d.type)}</Text>
+        {field(t("common.name"), d.name, (name) => setD({ ...d, name }), "Postgres prod")}
         <View style={{ gap: 4 }}>
-          <Text style={s.muted}>Session SSH</Text>
+          <Text style={s.muted}>{t("sessions.tunnels.sshSession")}</Text>
           <View style={[s.row, { gap: 6, flexWrap: "wrap" }]}>
             {servers.map((x) => (
               <Pressable
@@ -104,33 +106,30 @@ function TunnelForm({ s, open, draft, servers, onClose }: { s: Styles; open: boo
         </View>
         <View style={[s.row, { gap: 10, flexWrap: "wrap", alignItems: "flex-end" }]}>
           {field(
-            d.type === "remote" ? "Adresse d'écoute (serveur)" : "Adresse d'écoute (hôte Paseo)",
+            d.type === "remote" ? t("sessions.tunnels.listenAddressServer") : t("sessions.tunnels.listenAddressPaseo"),
             d.bindAddress,
             (bindAddress) => setD({ ...d, bindAddress }),
             "127.0.0.1",
           )}
-          {field("Port d'écoute", bindPort, setBindPort, d.type === "dynamic" ? "1080" : "8080", 110)}
+          {field(t("sessions.tunnels.listenPort"), bindPort, setBindPort, d.type === "dynamic" ? "1080" : "8080", 110)}
         </View>
         {d.type !== "dynamic" ? (
           <View style={[s.row, { gap: 10, flexWrap: "wrap", alignItems: "flex-end" }]}>
             {field(
-              d.type === "local" ? "Destination (vue depuis le serveur)" : "Destination (vue depuis l'hôte Paseo)",
+              d.type === "local" ? t("sessions.tunnels.destinationFromServer") : t("sessions.tunnels.destinationFromPaseo"),
               d.destHost,
               (destHost) => setD({ ...d, destHost }),
               "localhost",
             )}
-            {field("Port", destPort, setDestPort, "5432", 110)}
+            {field(t("common.port"), destPort, setDestPort, "5432", 110)}
           </View>
         ) : null}
-        <Check s={s} checked={d.autoStart} onToggle={() => setD({ ...d, autoStart: !d.autoStart })} label="Démarrer automatiquement (au lancement de Paseo) et relancer s'il tombe" />
-        <Text style={s.small}>
-          Écouter sur 127.0.0.1 réserve le tunnel à la machine Paseo (agents, outils). 0.0.0.0 ou l'adresse Tailscale le rend accessible depuis le réseau : à
-          réserver aux réseaux de confiance.
-        </Text>
+        <Check s={s} checked={d.autoStart} onToggle={() => setD({ ...d, autoStart: !d.autoStart })} label={t("sessions.tunnels.autoStart")} />
+        <Text style={s.small}>{t("sessions.tunnels.bindNote")}</Text>
         {mutation.error ? <ErrorBox s={s} message={errorMessage(mutation.error)} /> : null}
         <View style={[s.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Btn s={s} label="Annuler" onPress={onClose} />
-          <Btn s={s} primary icon="Check" label="Enregistrer" busy={mutation.isPending} onPress={() => mutation.mutate()} />
+          <Btn s={s} label={t("common.cancel")} onPress={onClose} />
+          <Btn s={s} primary icon="Check" label={t("common.save")} busy={mutation.isPending} onPress={() => mutation.mutate()} />
         </View>
       </Modal.Content>
     </Modal>
@@ -139,6 +138,7 @@ function TunnelForm({ s, open, draft, servers, onClose }: { s: Styles; open: boo
 
 /** MobaSSHTunnel-like page: saved tunnels with their live state. */
 export function Tunnels({ s, servers }: { s: Styles; servers: readonly Server[] }) {
+  const t = useT();
   const list = useRpc(tunnelsListRpc);
   const action = useRpc(tunnelsActionRpc);
   const qc = useQueryClient();
@@ -173,52 +173,52 @@ export function Tunnels({ s, servers }: { s: Styles; servers: readonly Server[] 
   return (
     <View style={{ padding: 12, gap: 10, maxWidth: 900, width: "100%" }}>
       <View style={[s.row, { gap: 8 }]}>
-        <Text style={[s.muted, { flex: 1 }]}>
-          Redirections de ports par SSH, comme MobaSSHTunnel. Chaque tunnel a sa propre connexion : l'arrêter ne coupe pas les terminaux.
-        </Text>
-        <Btn s={s} primary icon="Plus" label="Nouveau tunnel" onPress={() => setDraft(blank)} />
+        <Text style={[s.muted, { flex: 1 }]}>{t("sessions.tunnels.intro")}</Text>
+        <Btn s={s} primary icon="Plus" label={t("sessions.tunnels.newTunnel")} onPress={() => setDraft(blank)} />
       </View>
       {query.error ? <ErrorBox s={s} message={errorMessage(query.error)} /> : null}
-      {query.data && tunnels.length === 0 ? <Empty s={s} icon="Cable" text="Aucun tunnel. Exemple : accéder à une base de données privée d'un serveur depuis la machine Paseo." /> : null}
-      {tunnels.map((t) => {
-        const st = states[t.id];
+      {query.data && tunnels.length === 0 ? <Empty s={s} icon="Cable" text={t("sessions.tunnels.empty")} /> : null}
+      {tunnels.map((tunnel) => {
+        const st = states[tunnel.id];
         // Started (running, connecting, or failing and retrying): offer to stop it.
         const on = !!st && st.status !== "stopped";
         return (
-          <View key={t.id} style={[s.card, { padding: 10, gap: 4 }]}>
+          <View key={tunnel.id} style={[s.card, { padding: 10, gap: 4 }]}>
             <View style={[s.row, { gap: 8 }]}>
               <Dot color={stateColor(s, st)} size={10} />
-              <Text style={[s.text, { fontWeight: "600" }]}>{t.name}</Text>
-              <Text style={s.small}>{t.type === "local" ? "-L" : t.type === "remote" ? "-R" : "-D"}</Text>
-              {t.autoStart ? <Text style={[s.small, { color: s.x.green }]}>auto</Text> : null}
+              <Text style={[s.text, { fontWeight: "600" }]}>{tunnel.name}</Text>
+              <Text style={s.small}>{tunnel.type === "local" ? "-L" : tunnel.type === "remote" ? "-R" : "-D"}</Text>
+              {tunnel.autoStart ? <Text style={[s.small, { color: s.x.green }]}>{t("sessions.tunnels.auto")}</Text> : null}
               <View style={{ flex: 1 }} />
               {on ? (
-                <Btn s={s} compact icon="Square" label="Arrêter" onPress={() => void run(t.id, "stop")} />
+                <Btn s={s} compact icon="Square" label={t("sessions.tunnels.stop")} onPress={() => void run(tunnel.id, "stop")} />
               ) : (
-                <Btn s={s} compact primary icon="Play" label="Démarrer" onPress={() => void run(t.id, "start")} />
+                <Btn s={s} compact primary icon="Play" label={t("sessions.tunnels.start")} onPress={() => void run(tunnel.id, "start")} />
               )}
-              <IconBtn s={s} icon="Pencil" label="Modifier" onPress={() => setDraft(t)} />
+              <IconBtn s={s} icon="Pencil" label={t("common.edit")} onPress={() => setDraft(tunnel)} />
               <IconBtn
                 s={s}
                 icon="Trash2"
-                label="Supprimer"
+                label={t("common.delete")}
                 color={s.x.red}
                 onPress={() =>
-                  void confirmAction("Supprimer le tunnel", `Supprimer "${t.name}" ?`, "Supprimer").then((ok) => {
-                    if (ok) void run(t.id, "delete");
+                  void confirmAction(t("sessions.tunnels.deleteTitle"), t("sessions.tunnels.deleteConfirm", { name: tunnel.name }), t("common.delete")).then((ok) => {
+                    if (ok) void run(tunnel.id, "delete");
                   })
                 }
               />
             </View>
-            <Text style={[s.small, { fontFamily: MONO }]}>{describe(t, servers)}</Text>
+            <Text style={[s.small, { fontFamily: MONO }]}>{describe(t, tunnel, servers)}</Text>
             <Text style={[s.small, { color: stateColor(s, st) }]}>
               {st?.status === "running"
-                ? `Actif${st.since ? ` depuis ${new Date(st.since).toLocaleTimeString()}` : ""}`
+                ? st.since
+                  ? t("sessions.tunnels.activeSince", { time: new Date(st.since).toLocaleTimeString() })
+                  : t("sessions.tunnels.active")
                 : st?.status === "starting"
-                  ? "Connexion..."
+                  ? t("sessions.tunnels.connecting")
                   : st?.status === "error"
-                    ? `Erreur : ${st.error ?? "?"} (nouvel essai dans 10 s)`
-                    : "Arrêté"}
+                    ? t("sessions.tunnels.error", { error: st.error ?? "?" })
+                    : t("sessions.tunnels.stopped")}
             </Text>
           </View>
         );

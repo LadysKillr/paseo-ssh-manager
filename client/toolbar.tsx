@@ -11,10 +11,12 @@ import { dialogStore } from "./dialog-store";
 import { lastScreens, ScreenLines } from "./terminal-view";
 import { errorMessage, isHovered, MONO, MONO_SURFACE, webProps, type AppTab, type Styles } from "./util";
 import { Btn, ErrorBox, IconBtn } from "./widgets";
+import { useT, type T } from "./i18n";
 
 type SideTab = AppTab;
 
 export function ToolPage({ s, icon, color, title, onClose, children }: { s: Styles; icon: string; color: string; title: string; onClose(): void; children: ReactElement }) {
+  const t = useT();
   return (
     <View style={{ flex: 1, backgroundColor: s.c.surface0 }}>
       <View style={[s.row, { gap: 8, paddingHorizontal: 10, height: 34, borderBottomWidth: 1, borderBottomColor: s.c.border, backgroundColor: s.c.surface1 }]}>
@@ -22,7 +24,7 @@ export function ToolPage({ s, icon, color, title, onClose, children }: { s: Styl
         <Text style={[s.text, { fontWeight: "600", flex: 1 }]} numberOfLines={1}>
           {title}
         </Text>
-        <IconBtn s={s} icon="X" label="Fermer et revenir aux sessions" onPress={onClose} />
+        <IconBtn s={s} icon="X" label={t("app.closeToolPage")} onPress={onClose} />
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ alignItems: "stretch" }}>
         {children}
@@ -35,10 +37,13 @@ export function ToolPage({ s, icon, color, title, onClose, children }: { s: Styl
 /* App                                                                 */
 /* ------------------------------------------------------------------ */
 
-export const STRIP: { value: SideTab; label: string; icon: string; color: (s: Styles) => string }[] = [
-  { value: "sessions", label: "Sessions", icon: "Star", color: (s) => s.x.star },
-  { value: "files", label: "Sftp", icon: "FolderTree", color: (s) => s.x.orange },
-];
+/** Left strip of the sidebar (labels in the current app language). */
+export function stripTabs(t: T): { value: SideTab; label: string; icon: string; color: (s: Styles) => string }[] {
+  return [
+    { value: "sessions", label: t("common.sessions"), icon: "Star", color: (s) => s.x.star },
+    { value: "files", label: t("app.sftp"), icon: "FolderTree", color: (s) => s.x.orange },
+  ];
+}
 
 /** MobaXterm-like top toolbar: big icon, label underneath. */
 export function ToolButton({ s, icon, label, color, active, onPress }: { s: Styles; icon: string; label: string; color: string; active?: boolean; onPress(): void }) {

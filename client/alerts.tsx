@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { terminalWatchRpc, type Watch } from "../shared/rpc";
 import type { TabModel } from "./tabs";
+import { useT } from "./i18n";
 import { errorMessage, MONO, useLinger, type Styles } from "./util";
 import { askNotificationPermission } from "./web";
 import { Btn, Check } from "./widgets";
@@ -26,6 +27,7 @@ export function AlertModal({
   onClose(): void;
   onSaved(): void;
 }) {
+  const t = useT();
   const { shown, open } = useLinger(tab);
   const watch = useRpc(terminalWatchRpc);
   const toast = useToast();
@@ -65,7 +67,7 @@ export function AlertModal({
           };
       if (value) askNotificationPermission();
       await watch({ terminalId: shown.id, label: shown.label, watch: value });
-      toast.show(remove ? "Alertes retirées" : "Alertes enregistrées", { variant: "success" });
+      toast.show(remove ? t("terminal.alerts.removed") : t("terminal.alerts.saved"), { variant: "success" });
       onSaved();
       onClose();
     } catch (err) {
@@ -80,13 +82,11 @@ export function AlertModal({
   );
 
   return (
-    <Modal title={`Alertes : ${shown.label}`} open={open} onOpenChange={(o) => !o && onClose()}>
+    <Modal title={t("terminal.alerts.title", { name: shown.label })} open={open} onOpenChange={(o) => !o && onClose()}>
       <Modal.Content>
-        <Text style={s.muted}>
-          Une alerte affiche un message, une notification du bureau et une cloche sur l'onglet, même si vous êtes sur une autre page de Paseo.
-        </Text>
+        <Text style={s.muted}>{t("terminal.alerts.intro")}</Text>
         <View style={{ gap: 4 }}>
-          <Text style={s.text}>Quand un de ces mots apparaît (séparés par des virgules)</Text>
+          <Text style={s.text}>{t("terminal.alerts.keywordsLabel")}</Text>
           <TextInput
             value={keywords}
             onChangeText={setKeywords}
@@ -96,23 +96,23 @@ export function AlertModal({
             autoCorrect={false}
             style={[s.input, { fontFamily: MONO }]}
           />
-          <Text style={s.small}>Sans tenir compte des majuscules. La ligne de commande que vous tapez n'est pas prise en compte.</Text>
+          <Text style={s.small}>{t("terminal.alerts.keywordsHint")}</Text>
         </View>
         <View style={[s.row, { gap: 8, flexWrap: "wrap" }]}>
-          <Check s={s} checked={idleOn} onToggle={() => setIdleOn(!idleOn)} label="Quand une commande longue se termine : plus de sortie depuis" />
+          <Check s={s} checked={idleOn} onToggle={() => setIdleOn(!idleOn)} label={t("terminal.alerts.idleLabel")} />
           {seconds(idleSec, setIdleSec)}
-          <Text style={s.text}>s</Text>
+          <Text style={s.text}>{t("terminal.alerts.seconds")}</Text>
         </View>
         <View style={[s.row, { gap: 8, flexWrap: "wrap" }]}>
-          <Check s={s} checked={activityOn} onToggle={() => setActivityOn(!activityOn)} label="Quand le terminal se réveille après" />
+          <Check s={s} checked={activityOn} onToggle={() => setActivityOn(!activityOn)} label={t("terminal.alerts.activityLabel")} />
           {seconds(activitySec, setActivitySec)}
-          <Text style={s.text}>s de silence</Text>
+          <Text style={s.text}>{t("terminal.alerts.silenceSuffix")}</Text>
         </View>
-        <Check s={s} checked={once} onToggle={() => setOnce(!once)} label="Une seule fois (retirer l'alerte après la première notification)" />
+        <Check s={s} checked={once} onToggle={() => setOnce(!once)} label={t("terminal.alerts.once")} />
         <View style={[s.row, { gap: 8, justifyContent: "flex-end" }]}>
-          {current ? <Btn s={s} danger icon="BellOff" label="Retirer les alertes" onPress={() => void save(true)} /> : null}
-          <Btn s={s} label="Annuler" onPress={onClose} />
-          <Btn s={s} primary icon="Bell" label="Enregistrer" busy={busy} onPress={() => void save()} />
+          {current ? <Btn s={s} danger icon="BellOff" label={t("terminal.alerts.remove")} onPress={() => void save(true)} /> : null}
+          <Btn s={s} label={t("common.cancel")} onPress={onClose} />
+          <Btn s={s} primary icon="Bell" label={t("common.save")} busy={busy} onPress={() => void save()} />
         </View>
       </Modal.Content>
     </Modal>

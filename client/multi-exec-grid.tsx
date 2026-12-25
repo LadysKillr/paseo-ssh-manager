@@ -3,6 +3,7 @@ import { Icon, Modal, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Text, View, type TextInput as NativeTextInput } from "react-native";
 import { TERMINAL_PREFIX } from "./data";
+import { useT } from "./i18n";
 import { keyToData, type KeyEventLike } from "./keys";
 import { TERM_LINE, TerminalView } from "./terminal-view";
 import { errorMessage, MONO, selectionStore, useLinger, useStore, type Styles } from "./util";
@@ -24,6 +25,7 @@ export function MultiExecGrid({
   /** Phone: one column that scrolls, each terminal keeps a readable height. */
   narrow?: boolean;
 }) {
+  const t = useT();
   const toast = useToast();
   const selection = useStore(selectionStore);
   const excluded = selection.multiExcluded;
@@ -37,7 +39,7 @@ export function MultiExecGrid({
   const [pasteEnter, setPasteEnter] = useState(false);
   const [focused, setFocused] = useState(false);
 
-  const targets = terminals.filter((t) => !excluded[t.id]);
+  const targets = terminals.filter((term) => !excluded[term.id]);
   const focus = () => input.current?.focus();
   useEffect(() => {
     const timer = setTimeout(focus, 80);
@@ -45,11 +47,11 @@ export function MultiExecGrid({
   }, []);
 
   const send = (data: string) => {
-    for (const t of targets) {
+    for (const term of targets) {
       try {
-        paseo.terminals.ref(t).write(data);
+        paseo.terminals.ref(term).write(data);
       } catch (err) {
-        toast.error(`${t.name.slice(TERMINAL_PREFIX.length)} : ${errorMessage(err)}`);
+        toast.error(t("terminal.multiExec.writeError", { name: term.name.slice(TERMINAL_PREFIX.length), error: errorMessage(err) }));
       }
     }
     setSignal((n) => n + 1);
@@ -77,28 +79,26 @@ export function MultiExecGrid({
       >
         <Icon name="Layers" size={16} color={focused ? s.x.green : s.c.foregroundMuted} />
         <Text style={[s.text, { fontWeight: "600", flex: 1 }]} numberOfLines={1}>
-          {focused
-            ? `Multi-exécution : ce que vous tapez part dans ${targets.length}/${n} terminal(aux) (Ctrl+V ou Shift+Insert pour coller)`
-            : "Multi-exécution en pause : cliquez dans la grille pour reprendre la saisie"}
+          {focused ? t("terminal.multiExec.typing", { targets: targets.length, count: n }) : t("terminal.multiExec.paused")}
         </Text>
-        <Btn s={s} compact icon="ClipboardPaste" label="Multi-paste" onPress={() => setPasteOpen(true)} />
-        <Btn s={s} compact danger icon="X" label="Quitter le mode multi-exécution" onPress={exit} />
+        <Btn s={s} compact icon="ClipboardPaste" label={t("terminal.multiExec.multiPaste")} onPress={() => setPasteOpen(true)} />
+        <Btn s={s} compact danger icon="X" label={t("terminal.multiExec.exit")} onPress={exit} />
       </View>
 
       <View style={{ flex: 1 }} onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
         {n === 0 ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8 }}>
             <Icon name="SquareTerminal" size={32} color={s.c.foregroundMuted} />
-            <Text style={s.muted}>Aucun terminal SSH ouvert. Ouvrez des sessions (clic droit sur un dossier : ouvrir toutes les sessions).</Text>
+            <Text style={s.muted}>{t("terminal.multiExec.empty")}</Text>
           </View>
         ) : (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap" }} scrollEnabled={narrow}>
-            {terminals.map((t) => {
-              const isExcluded = !!excluded[t.id];
-              const name = t.name.slice(TERMINAL_PREFIX.length);
+            {terminals.map((term) => {
+              const isExcluded = !!excluded[term.id];
+              const name = term.name.slice(TERMINAL_PREFIX.length);
               return (
                 <View
-                  key={t.id}
+                  key={term.id}
                   style={{
                     width: `${100 / cols}%`,
                     height: cellHeight,
@@ -111,7 +111,7 @@ export function MultiExecGrid({
                     <TerminalView
                       s={s}
                       paseo={paseo}
-                      terminal={t}
+                      terminal={term}
                       active
                       rows={termRows}
                       interactive={false}
@@ -121,7 +121,7 @@ export function MultiExecGrid({
                     />
                   </View>
                   <View style={[s.row, { height: footer, paddingHorizontal: 6, backgroundColor: s.c.surface1 }]}>
-                    <Check s={s} checked={isExcluded} onToggle={() => toggle(t.id)} label={`Exclure "${name}" du mode MultiExec`} />
+                    <Check s={s} checked={isExcluded} onToggle={() => toggle(term.id)} label={t("terminal.multiExec.exclude", { name })} />
                   </View>
                 </View>
               );
@@ -152,8 +152,8 @@ export function MultiExecGrid({
         autoCapitalize="none"
         autoCorrect={false}
         spellCheck={false}
-        accessibilityLabel="Saisie multi-exécution"
-        placeholder={Platform.OS === "web" && !narrow ? undefined : "Saisie envoyée à tous les terminaux"}
+        accessibilityLabel={t("terminal.multiExec.input")}
+        placeholder={Platform.OS === "web" && !narrow ? undefined : t("terminal.multiExec.inputPlaceholder")}
         placeholderTextColor={s.c.foregroundMuted}
         style={
           Platform.OS === "web" && !narrow
@@ -163,9 +163,9 @@ export function MultiExecGrid({
       />
 
       {pasteL.shown ? (
-        <Modal title="Multi-paste" open={pasteL.open} onOpenChange={(o) => !o && setPasteOpen(false)}>
+        <Modal title={t("terminal.multiExec.multiPaste")} open={pasteL.open} onOpenChange={(o) => !o && setPasteOpen(false)}>
           <Modal.Content>
-            <Text style={s.modal.muted}>Le texte est collé tel quel dans les {targets.length} terminal(aux) non exclus.</Text>
+            <Text style={s.modal.muted}>{t("terminal.multiExec.pasteHint", { count: targets.length })}</Text>
             <TextInput
               multiline
               value={pasteText}
@@ -177,14 +177,14 @@ export function MultiExecGrid({
               textAlignVertical="top"
               style={[s.modal.input, { minHeight: 140, fontFamily: MONO, fontSize: 12 }]}
             />
-            <Check s={s.modal} checked={pasteEnter} onToggle={() => setPasteEnter(!pasteEnter)} label="Appuyer sur Entrée après le collage" />
+            <Check s={s.modal} checked={pasteEnter} onToggle={() => setPasteEnter(!pasteEnter)} label={t("terminal.multiExec.pressEnter")} />
             <View style={[s.modal.row, { gap: 8, justifyContent: "flex-end" }]}>
-              <Btn s={s.modal} label="Annuler" onPress={() => setPasteOpen(false)} />
+              <Btn s={s.modal} label={t("common.cancel")} onPress={() => setPasteOpen(false)} />
               <Btn
                 s={s.modal}
                 primary
                 icon="ClipboardPaste"
-                label="Coller partout"
+                label={t("terminal.multiExec.pasteAll")}
                 disabled={!pasteText}
                 onPress={() => {
                   send(pasteText.replace(/\r?\n/g, "\r") + (pasteEnter ? "\r" : ""));

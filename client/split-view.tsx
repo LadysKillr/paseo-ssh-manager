@@ -6,6 +6,7 @@ import type { TabModel } from "./tabs";
 import { TerminalView } from "./terminal-view";
 import { afterMenu, isHovered, useLinger, type Styles } from "./util";
 import { IconBtn } from "./widgets";
+import { useT } from "./i18n";
 
 export type SplitLayout = "2v" | "2h" | "4";
 
@@ -34,12 +35,13 @@ export function SplitView({
   onExit(): void;
   onZoom(delta: number): void;
 }) {
+  const t = useT();
   const [picking, setPicking] = useState<number | null>(null);
   const picker = useLinger(picking);
   const [focusedPane, setFocusedPane] = useState(0);
 
   const pane = (i: number) => {
-    const tab = tabs.find((t) => t.id === panes[i]) ?? null;
+    const tab = tabs.find((x) => x.id === panes[i]) ?? null;
     return (
       <View
         key={i}
@@ -49,11 +51,11 @@ export function SplitView({
           <Icon name="SquareTerminal" size={12} color={tab?.color || s.x.ssh} />
           <Pressable onPress={() => setPicking(i)} style={[s.row, { gap: 4, flex: 1 }]}>
             <Text selectable={false} numberOfLines={1} style={{ color: s.c.foreground, fontSize: 12 }}>
-              {tab ? tab.label : "Choisir un terminal"}
+              {tab ? tab.label : t("app.chooseTerminal")}
             </Text>
             <Icon name="ChevronDown" size={12} color={s.c.foregroundMuted} />
           </Pressable>
-          {i === 0 ? <IconBtn s={s} icon="X" label="Quitter le split" size={12} onPress={onExit} /> : null}
+          {i === 0 ? <IconBtn s={s} icon="X" label={t("app.exitSplit")} size={12} onPress={onExit} /> : null}
         </View>
         <View style={{ flex: 1 }} {...{ onFocus: () => setFocusedPane(i) }}>
           {tab?.terminal ? (
@@ -69,7 +71,7 @@ export function SplitView({
             />
           ) : (
             <Pressable onPress={() => setPicking(i)} style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: s.x.termBg }}>
-              <Text style={s.muted}>Cliquez pour choisir une session ouverte</Text>
+              <Text style={s.muted}>{t("app.clickToChooseSession")}</Text>
             </Pressable>
           )}
         </View>
@@ -97,22 +99,22 @@ export function SplitView({
         </View>
       )}
       {picker.shown !== null ? (
-        <Modal title={`Panneau ${picker.shown + 1}`} open={picker.open} onOpenChange={(o) => !o && setPicking(null)}>
+        <Modal title={t("app.paneN", { n: picker.shown + 1 })} open={picker.open} onOpenChange={(o) => !o && setPicking(null)}>
           <Modal.Content>
-            {tabs.length === 0 ? <Text style={s.modal.muted}>Aucune session ouverte.</Text> : null}
-            {tabs.map((t) => (
+            {tabs.length === 0 ? <Text style={s.modal.muted}>{t("app.noOpenSession")}</Text> : null}
+            {tabs.map((tab) => (
               <Pressable
-                key={t.id}
+                key={tab.id}
                 onPress={() => {
                   const index = picker.shown ?? 0;
                   setPicking(null);
-                  afterMenu(() => onChangePane(index, t.id));
+                  afterMenu(() => onChangePane(index, tab.id));
                 }}
                 style={(state) => [s.modal.row, { gap: 8, paddingVertical: 7, paddingHorizontal: 6, borderRadius: 4, backgroundColor: isHovered(state) ? s.modal.c.surface2 : "transparent" }]}
               >
-                <Icon name="SquareTerminal" size={14} color={t.color || s.modal.x.ssh} />
-                <Text style={s.modal.text}>{t.label}</Text>
-                {panes.includes(t.id) ? <Text style={s.modal.small}>(déjà affiché)</Text> : null}
+                <Icon name="SquareTerminal" size={14} color={tab.color || s.modal.x.ssh} />
+                <Text style={s.modal.text}>{tab.label}</Text>
+                {panes.includes(tab.id) ? <Text style={s.modal.small}>{t("app.alreadyShown")}</Text> : null}
               </Pressable>
             ))}
           </Modal.Content>
