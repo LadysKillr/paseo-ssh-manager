@@ -51,6 +51,8 @@ de bureau ou web) et sur téléphone.
 - Thème Paseo par défaut (clair ou sombre), apparence MobaXterm en option dans les réglages.
 - Barre latérale (sessions / Sftp) redimensionnable et masquable : elle réapparaît quand la souris
   touche le bord gauche (bouton « Masquer barre » dans la barre d'outils ou réglage du plugin).
+- Interface en anglais, français et coréen : elle suit la langue de l'application Paseo (anglais pour les
+  autres langues).
 
 **Mobile**
 - Barre d'onglets en bas, grandes zones tactiles, rangée de touches (Échap, Tab, Ctrl, Alt, flèches…),
