@@ -1,6 +1,7 @@
 import { appendFile, mkdirSync, readdirSync, rmSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import { join } from "node:path";
 import { dataDir } from "./store";
+import { serverLocale, st } from "./i18n";
 
 /**
  * Session logs (MobaXterm "log terminal output to file") and alerts (keyword, end of a command,
@@ -45,6 +46,11 @@ function slug(text: string): string {
   );
 }
 
+/** Date and time for log banners, in the app language. */
+function logDate(): string {
+  return new Date().toLocaleString(serverLocale());
+}
+
 function stamp(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
@@ -66,14 +72,14 @@ export function startLog(terminalId: string, label: string): { name: string } {
   const file = join(logsDir(), name);
   const state: LogState = { file, name, queue: Promise.resolve() };
   logs.set(terminalId, state);
-  writeLog(state, `===== ${label} : début de l'enregistrement ${new Date().toLocaleString()} =====\n`);
+  writeLog(state, `===== ${st("logStarted", { label, date: logDate() })} =====\n`);
   return { name };
 }
 
-export function stopLog(terminalId: string, reason = "fin de l'enregistrement"): void {
+export function stopLog(terminalId: string, reason?: string): void {
   const state = logs.get(terminalId);
   if (!state) return;
-  writeLog(state, `\n===== ${reason} ${new Date().toLocaleString()} =====\n`);
+  writeLog(state, `\n===== ${reason ?? st("logStopped")} ${logDate()} =====\n`);
   logs.delete(terminalId);
 }
 
@@ -103,7 +109,7 @@ export function listLogs(): { name: string; size: number; mtime: number }[] {
 }
 
 function logPath(name: string): string {
-  if (!/^[A-Za-z0-9._-]+\.log$/.test(name)) throw new Error("Nom de journal invalide");
+  if (!/^[A-Za-z0-9._-]+\.log$/.test(name)) throw new Error(st("logNameInvalid"));
   return join(logsDir(), name);
 }
 
@@ -124,7 +130,7 @@ export function readLog(name: string, offset: number, length: number): { base64:
 }
 
 export function deleteLog(name: string): void {
-  for (const s of logs.values()) if (s.name === name) throw new Error("Ce journal est en cours d'enregistrement");
+  for (const s of logs.values()) if (s.name === name) throw new Error(st("logInProgress"));
   rmSync(logPath(name), { force: true });
 }
 
@@ -248,7 +254,7 @@ export function onOutput(terminalId: string, raw: string): void {
   const cfg = watch.config;
 
   if (cfg.activitySec && now - watch.lastOutput >= cfg.activitySec * 1000 && text.trim()) {
-    emit(terminalId, "activity", `${watch.label} : nouvelle activité après ${Math.round((now - watch.lastOutput) / 1000)} s de silence`);
+    emit(terminalId, "activity", st("alertActivity", { label: watch.label, seconds: Math.round((now - watch.lastOutput) / 1000) }));
     if (!watches.has(terminalId)) return;
   }
 
@@ -262,7 +268,7 @@ export function onOutput(terminalId: string, raw: string): void {
       const lower = line.toLowerCase();
       const k = cfg.keywords.find((kw) => lower.includes(kw.toLowerCase()));
       if (k) {
-        emit(terminalId, "keyword", `${watch.label} : « ${k} » - ${line.trim().slice(0, 160)}`);
+        emit(terminalId, "keyword", st("alertKeyword", { label: watch.label, keyword: k, line: line.trim().slice(0, 160) }));
         if (!watches.has(terminalId)) return;
         break;
       }
@@ -285,7 +291,7 @@ export function onOutput(terminalId: string, raw: string): void {
         const w = watches.get(terminalId);
         if (!w) return;
         w.idleTimer = null;
-        emit(terminalId, "idle", `${w.label} : plus de sortie depuis ${cfg.idleSec} s (commande terminée ?) - active pendant ${Math.round((w.lastOutput - started) / 1000)} s`);
+        emit(terminalId, "idle", st("alertIdle", { label: w.label, idle: cfg.idleSec, active: Math.round((w.lastOutput - started) / 1000) }));
       }, cfg.idleSec * 1000);
     }
   }
@@ -293,7 +299,7 @@ export function onOutput(terminalId: string, raw: string): void {
 
 /** The terminal ended: close its log, forget its alerts. */
 export function onExit(terminalId: string): void {
-  stopLog(terminalId, "session terminée");
-  if (watches.has(terminalId)) emit(terminalId, "activity", `${watches.get(terminalId)!.label} : session terminée`);
+  stopLog(terminalId, st("logSessionEnded"));
+  if (watches.has(terminalId)) emit(terminalId, "activity", st("alertSessionEnded", { label: watches.get(terminalId)!.label }));
   clearWatch(terminalId);
 }

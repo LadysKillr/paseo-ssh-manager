@@ -5,8 +5,9 @@ import { useRef, type ReactNode } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { monitorRpc, type MonitorData, type Server } from "../shared/rpc";
 import { prefsSettings } from "../shared/settings";
+import { useT, type T } from "./i18n";
 import { useVisible } from "./visibility";
-import { errorMessage, formatBytes, formatRate, formatUptime, frNumber, withAlpha, type Styles } from "./util";
+import { errorMessage, formatBytes, formatRate, formatUptime, localNumber, withAlpha, type Styles } from "./util";
 import { ErrorBox } from "./widgets";
 
 function useMonitor(server: Server) {
@@ -60,11 +61,11 @@ function Spark({ s, values }: { s: Styles; values: number[] }) {
 
 const cpuHistory: Record<string, number[]> = {};
 
-function hours(sec: number): string {
+function hours(t: T, sec: number): string {
   const h = Math.floor(sec / 3600);
-  if (h >= 48) return `${Math.floor(h / 24)} jours`;
-  if (h >= 1) return `${h} heure${h > 1 ? "s" : ""}`;
-  return `${Math.floor(sec / 60)} min`;
+  if (h >= 48) return t("terminal.monitor.days", { count: Math.floor(h / 24) });
+  if (h >= 1) return t("terminal.monitor.hours", { count: h });
+  return t("terminal.monitor.minutes", { minutes: Math.floor(sec / 60) });
 }
 
 function formatRateMb(bytesPerSec: number | null): string {
@@ -74,6 +75,7 @@ function formatRateMb(bytesPerSec: number | null): string {
 
 /** One-line status bar, like MobaXterm's bottom bar ("Remote monitoring"). */
 export function MonitorBar({ s, server }: { s: Styles; server: Server }) {
+  const t = useT();
   const query = useMonitor(server);
   const m = query.data;
   const history = cpuHistory[server.id] ?? (cpuHistory[server.id] = []);
@@ -96,7 +98,7 @@ export function MonitorBar({ s, server }: { s: Styles; server: Server }) {
     return (
       <View style={bar}>
         <Segment s={s} icon="SquareTerminal" text={server.name} color={s.x.ssh} />
-        <Segment s={s} icon="Loader" text="Remote monitoring..." />
+        <Segment s={s} icon="Loader" text={t("terminal.monitor.loading")} />
       </View>
     );
   }
@@ -115,13 +117,13 @@ export function MonitorBar({ s, server }: { s: Styles; server: Server }) {
           s={s}
           icon="MemoryStick"
           color={levelColor(s, memPct)}
-          text={frNumber(`${(m.memUsed / 1073741824).toFixed(2)} GB / ${(m.memTotal / 1073741824).toFixed(2)} GB`)}
+          text={localNumber(`${(m.memUsed / 1073741824).toFixed(2)} GB / ${(m.memTotal / 1073741824).toFixed(2)} GB`)}
         />
       ) : null}
-      <Segment s={s} icon="ArrowUp" color={s.x.green} text={frNumber(formatRateMb(m.txRate))} />
-      <Segment s={s} icon="ArrowDown" color={s.x.blue} text={frNumber(formatRateMb(m.rxRate))} />
-      {m.uptimeSec ? <Segment s={s} icon="Clock" text={hours(m.uptimeSec)} /> : null}
-      <Segment s={s} icon="User" text={m.userNames.trim().replace(/ \(x1\)/g, "") || `${m.users} user(s)`} />
+      <Segment s={s} icon="ArrowUp" color={s.x.green} text={localNumber(formatRateMb(m.txRate))} />
+      <Segment s={s} icon="ArrowDown" color={s.x.blue} text={localNumber(formatRateMb(m.rxRate))} />
+      {m.uptimeSec ? <Segment s={s} icon="Clock" text={hours(t, m.uptimeSec)} /> : null}
+      <Segment s={s} icon="User" text={m.userNames.trim().replace(/ \(x1\)/g, "") || t("terminal.monitor.userCount", { count: m.users })} />
       <Segment s={s} icon="HardDrive">
         <View style={[s.row, { gap: 10 }]}>
           {m.disks.map((d) => (
@@ -151,38 +153,39 @@ function Gauge({ s, label, pct, detail }: { s: Styles; label: string; pct: numbe
 }
 
 function Details({ s, m }: { s: Styles; m: MonitorData }) {
+  const t = useT();
   return (
     <View style={{ gap: 14 }}>
       <View style={[s.card, { padding: 12, gap: 4 }]}>
         <Text style={s.title}>{m.hostname}</Text>
         <Text style={s.muted}>{m.os}</Text>
         <Text style={s.muted}>
-          Uptime {formatUptime(m.uptimeSec)}  -  charge {m.load || "-"}  -  {m.cpuCount ?? "?"} CPU
+          {t("terminal.monitor.summary", { uptime: formatUptime(m.uptimeSec), load: m.load || "-", cpus: m.cpuCount ?? "?" })}
         </Text>
-        <Text style={s.muted}>Utilisateurs : {m.userNames.trim() || "aucun"}</Text>
+        <Text style={s.muted}>{t("terminal.monitor.users", { names: m.userNames.trim() || t("terminal.monitor.noUsers") })}</Text>
       </View>
       <View style={[s.card, { padding: 12, gap: 12 }]}>
-        {m.cpuPct !== null ? <Gauge s={s} label="CPU" pct={m.cpuPct} detail={`${m.cpuPct.toFixed(1)} %`} /> : null}
+        {m.cpuPct !== null ? <Gauge s={s} label="CPU" pct={m.cpuPct} detail={t("terminal.monitor.percent", { value: localNumber(m.cpuPct.toFixed(1)) })} /> : null}
         {m.memTotal ? (
           <Gauge
             s={s}
-            label="Mémoire"
+            label={t("terminal.monitor.memory")}
             pct={(m.memUsed / m.memTotal) * 100}
             detail={`${formatBytes(m.memUsed, 2)} / ${formatBytes(m.memTotal, 2)}`}
           />
         ) : null}
         {m.swapTotal ? (
-          <Gauge s={s} label="Swap" pct={(m.swapUsed / m.swapTotal) * 100} detail={`${formatBytes(m.swapUsed, 2)} / ${formatBytes(m.swapTotal, 2)}`} />
+          <Gauge s={s} label={t("terminal.monitor.swap")} pct={(m.swapUsed / m.swapTotal) * 100} detail={`${formatBytes(m.swapUsed, 2)} / ${formatBytes(m.swapTotal, 2)}`} />
         ) : null}
         <View style={[s.row, { gap: 16 }]}>
-          <Text style={s.text}>Envoi : {formatRate(m.txRate)}</Text>
-          <Text style={s.text}>Réception : {formatRate(m.rxRate)}</Text>
+          <Text style={s.text}>{t("terminal.monitor.sent", { rate: formatRate(m.txRate) })}</Text>
+          <Text style={s.text}>{t("terminal.monitor.received", { rate: formatRate(m.rxRate) })}</Text>
         </View>
       </View>
       <View style={[s.card, { padding: 12, gap: 12 }]}>
-        <Text style={[s.text, { fontWeight: "600" }]}>Disques</Text>
+        <Text style={[s.text, { fontWeight: "600" }]}>{t("terminal.monitor.disks")}</Text>
         {m.disks.map((d) => (
-          <Gauge key={d.mount} s={s} label={d.mount} pct={d.usedPct} detail={`${formatBytes(d.used)} / ${formatBytes(d.size)} (${d.usedPct} %)`} />
+          <Gauge key={d.mount} s={s} label={d.mount} pct={d.usedPct} detail={t("terminal.monitor.diskDetail", { used: formatBytes(d.used), size: formatBytes(d.size), pct: d.usedPct })} />
         ))}
       </View>
     </View>

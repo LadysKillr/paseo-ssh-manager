@@ -1,6 +1,7 @@
 import type { MonitorData } from "../shared/rpc";
 import { runScript, sshError } from "./ssh";
 import type { StoredServer } from "./store";
+import { st } from "./i18n";
 
 const SCRIPT = `
 cpu() { awk '/^cpu /{print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6}' /proc/stat 2>/dev/null; }
@@ -24,7 +25,7 @@ exit 0
 
 export async function readMonitor(server: StoredServer): Promise<MonitorData> {
   const res = await runScript(server, SCRIPT, [], { timeoutMs: 20_000 });
-  if (res.code !== 0) throw sshError(res, "Monitoring indisponible");
+  if (res.code !== 0) throw sshError(res, st("monitorUnavailable"));
   const values = new Map<string, string>();
   const disks: MonitorData["disks"] = [];
   for (const line of res.stdout.toString("utf8").split("\n")) {

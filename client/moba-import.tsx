@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import { mobaImportRpc, mobaParseRpc, type MobaSession } from "../shared/rpc";
 import { useRefreshServers } from "./data";
 import { dialogStore } from "./dialog-store";
+import { useT } from "./i18n";
 import { afterMenu, errorMessage, MONO, type Styles } from "./util";
 import { bytesToBase64, isWeb, pickFiles } from "./web";
 import { Btn, Check, ErrorBox, Tabs } from "./widgets";
@@ -14,6 +15,7 @@ type Source = "file" | "path" | "paste";
 
 export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean; onClose(): void }) {
   s = s.modal; // dialogs keep the Paseo theme
+  const t = useT();
   const parse = useRpc(mobaParseRpc);
   const doImport = useRpc(mobaImportRpc);
   const refresh = useRefreshServers();
@@ -40,7 +42,7 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
     mutationFn: () =>
       doImport({ sessions: (result?.sessions ?? []).filter((m) => selected[m.key]), groupPrefix: prefix.trim() || undefined }),
     onSuccess: (res) => {
-      toast.show(`${res.imported} session(s) MobaXterm importée(s)`, { variant: "success" });
+      toast.show(t("keys.moba.imported", { count: res.imported }), { variant: "success" });
       refresh();
       onClose();
     },
@@ -51,7 +53,7 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
     const file = files[0];
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) {
-      toast.error("Fichier trop volumineux");
+      toast.error(t("keys.moba.fileTooLarge"));
       return;
     }
     setFileName(file.name);
@@ -60,24 +62,18 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
   };
 
   const sessions = result?.sessions ?? [];
-  const groups = Array.from(new Set(sessions.map((m) => m.group || "(racine)")));
+  // Sessions at the top level have no group; "" is their group key, shown as "(root)".
+  const groups = Array.from(new Set(sessions.map((m) => m.group || "")));
   const count = sessions.filter((m) => selected[m.key]).length;
 
   return (
-    <Modal title="Importer les sessions MobaXterm" open={open} onOpenChange={(o) => !o && onClose()}>
+    <Modal title={t("keys.moba.title")} open={open} onOpenChange={(o) => !o && onClose()}>
       <Modal.Content>
         <View style={[s.card, { padding: 10, gap: 4 }]}>
-          <Text style={s.text}>Dans MobaXterm, deux possibilités :</Text>
-          <Text style={s.muted}>
-            1. Clic droit sur "User sessions" puis "Export all sessions to file" : vous obtenez un fichier .mxtsessions.
-          </Text>
-          <Text style={s.muted}>
-            2. Ou prenez directement MobaXterm.ini (%APPDATA%\MobaXterm\MobaXterm.ini, ou à côté de MobaXterm.exe en version portable).
-          </Text>
-          <Text style={s.small}>
-            Les sessions SSH et SFTP sont importées avec leurs dossiers, port, utilisateur, rebond (SSH gateway) et clé. Les mots de passe
-            MobaXterm sont chiffrés et ne peuvent pas être repris. RDP, VNC, Telnet, etc. sont ignorés.
-          </Text>
+          <Text style={s.text}>{t("keys.moba.intro")}</Text>
+          <Text style={s.muted}>{t("keys.moba.step1")}</Text>
+          <Text style={s.muted}>{t("keys.moba.step2")}</Text>
+          <Text style={s.small}>{t("keys.moba.scope")}</Text>
         </View>
 
         <Tabs<Source>
@@ -85,14 +81,14 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
           value={source}
           onChange={setSource}
           options={[
-            ...(isWeb ? [{ value: "file" as const, label: "Fichier de cet ordinateur", icon: "Upload" }] : []),
-            { value: "path" as const, label: "Chemin sur l'hôte Paseo", icon: "HardDrive" },
-            { value: "paste" as const, label: "Coller le contenu", icon: "ClipboardPaste" },
+            ...(isWeb ? [{ value: "file" as const, label: t("keys.sourceFile"), icon: "Upload" }] : []),
+            { value: "path" as const, label: t("keys.sourcePath"), icon: "HardDrive" },
+            { value: "paste" as const, label: t("keys.moba.sourcePaste"), icon: "ClipboardPaste" },
           ]}
         />
         {source === "file" ? (
           <View style={[s.row, { gap: 8 }]}>
-            <Btn s={s} primary icon="FileUp" label="Choisir MobaXterm.ini ou .mxtsessions" busy={parsed.isPending} onPress={() => void chooseFile()} />
+            <Btn s={s} primary icon="FileUp" label={t("keys.moba.chooseFile")} busy={parsed.isPending} onPress={() => void chooseFile()} />
             {fileName ? <Text style={s.muted}>{fileName}</Text> : null}
           </View>
         ) : null}
@@ -107,7 +103,7 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
               autoCorrect={false}
               style={[s.input, { flex: 1, fontFamily: MONO }]}
             />
-            <Btn s={s} primary label="Lire" disabled={!path.trim()} busy={parsed.isPending} onPress={() => parsed.mutate({ path })} />
+            <Btn s={s} primary label={t("keys.moba.read")} disabled={!path.trim()} busy={parsed.isPending} onPress={() => parsed.mutate({ path })} />
           </View>
         ) : null}
         {source === "paste" ? (
@@ -116,14 +112,14 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
               multiline
               value={text}
               onChangeText={setText}
-              placeholder={"[Bookmarks]\nSubRep=\nImgNum=42\nMonServeur=#109#0%10.0.0.1%22%root%..."}
+              placeholder={t("keys.moba.pastePlaceholder")}
               placeholderTextColor={s.c.foregroundMuted}
               autoCapitalize="none"
               autoCorrect={false}
               textAlignVertical="top"
               style={[s.input, { minHeight: 120, fontFamily: MONO, fontSize: 11 }]}
             />
-            <Btn s={s} primary label="Analyser" disabled={!text.trim()} busy={parsed.isPending} onPress={() => parsed.mutate({ text })} />
+            <Btn s={s} primary label={t("keys.moba.analyze")} disabled={!text.trim()} busy={parsed.isPending} onPress={() => parsed.mutate({ text })} />
           </View>
         ) : null}
 
@@ -133,31 +129,33 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
           <View style={{ gap: 8 }}>
             <View style={[s.row, { justifyContent: "space-between" }]}>
               <Text style={[s.text, { fontWeight: "600" }]}>
-                {sessions.length} session(s) SSH trouvée(s)
-                {result.skipped.length ? `  -  ignorées : ${result.skipped.map((k) => `${k.count} ${k.kind}`).join(", ")}` : ""}
+                {t("keys.moba.found", { count: sessions.length })}
+                {result.skipped.length
+                  ? `  -  ${t("keys.moba.skipped", { list: result.skipped.map((k) => `${k.count} ${k.kind}`).join(", ") })}`
+                  : ""}
               </Text>
               <View style={[s.row, { gap: 4 }]}>
                 <Btn
                   s={s}
                   compact
-                  label="Tout"
+                  label={t("keys.moba.selectAll")}
                   onPress={() => {
                     const next: Record<string, boolean> = {};
                     sessions.forEach((m) => (next[m.key] = true));
                     setSelected(next);
                   }}
                 />
-                <Btn s={s} compact label="Rien" onPress={() => setSelected({})} />
+                <Btn s={s} compact label={t("keys.moba.selectNone")} onPress={() => setSelected({})} />
               </View>
             </View>
             {groups.map((g) => (
               <View key={g} style={{ gap: 2 }}>
                 <View style={[s.row, { gap: 6, marginTop: 4 }]}>
                   <Icon name="Folder" size={14} color={s.x.folder} />
-                  <Text style={[s.muted, { fontWeight: "600" }]}>{g}</Text>
+                  <Text style={[s.muted, { fontWeight: "600" }]}>{g || t("keys.moba.root")}</Text>
                 </View>
                 {sessions
-                  .filter((m) => (m.group || "(racine)") === g)
+                  .filter((m) => (m.group || "") === g)
                   .map((m) => (
                     <View key={m.key} style={[s.row, { gap: 8, paddingLeft: 18, opacity: m.alreadyImported ? 0.55 : 1 }]}>
                       <Check s={s} checked={!!selected[m.key]} onToggle={() => setSelected({ ...selected, [m.key]: !selected[m.key] })} />
@@ -166,14 +164,14 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
                         <Text style={s.text}>
                           {m.name}
                           {m.kind !== "SSH" ? <Text style={s.small}>{`  (${m.kind})`}</Text> : null}
-                          {m.alreadyImported ? <Text style={s.small}>{"  déjà présente"}</Text> : null}
+                          {m.alreadyImported ? <Text style={s.small}>{`  ${t("keys.moba.alreadyPresent")}`}</Text> : null}
                         </Text>
                         <Text style={s.small}>
                           {m.user ? `${m.user}@` : ""}
                           {m.host}
                           {m.port ? `:${m.port}` : ""}
-                          {m.jumpHost ? `  via ${m.jumpHost}` : ""}
-                          {m.identityFile ? `  clé ${m.identityFile}` : ""}
+                          {m.jumpHost ? `  ${t("keys.moba.via", { host: m.jumpHost })}` : ""}
+                          {m.identityFile ? `  ${t("keys.moba.keyFile", { file: m.identityFile })}` : ""}
                         </Text>
                         {m.warning ? <Text style={[s.small, { color: s.c.statusWarning }]}>{m.warning}</Text> : null}
                       </View>
@@ -182,7 +180,7 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
               </View>
             ))}
             <View style={{ gap: 4 }}>
-              <Text style={s.muted}>Ranger dans un dossier (optionnel)</Text>
+              <Text style={s.muted}>{t("keys.moba.folderLabel")}</Text>
               <TextInput
                 value={prefix}
                 onChangeText={setPrefix}
@@ -204,11 +202,11 @@ export function MobaImportModal({ s, open, onClose }: { s: Styles; open: boolean
           style={[s.row, { gap: 6 }]}
         >
           <Icon name="FileKey" size={13} color={s.x.blue} />
-          <Text style={[s.small, { color: s.x.blue }]}>Importer plutôt depuis ~/.ssh/config de l'hôte Paseo</Text>
+          <Text style={[s.small, { color: s.x.blue }]}>{t("keys.moba.importSshConfig")}</Text>
         </Pressable>
         <View style={[s.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Btn s={s} label="Annuler" onPress={onClose} />
-          <Btn s={s} primary icon="Download" label={`Importer ${count} session(s)`} disabled={!count} busy={imported.isPending} onPress={() => imported.mutate()} />
+          <Btn s={s} label={t("common.cancel")} onPress={onClose} />
+          <Btn s={s} primary icon="Download" label={t("keys.moba.importCount", { count })} disabled={!count} busy={imported.isPending} onPress={() => imported.mutate()} />
         </View>
       </Modal.Content>
     </Modal>

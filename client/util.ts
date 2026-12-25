@@ -1,21 +1,31 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
+import { tr } from "./i18n";
 
 /* ------------------------------------------------------------------ */
 /* Formatting                                                          */
 /* ------------------------------------------------------------------ */
 
+/** Translation keys of the size units (B / KB / MB... or o / Ko / Mo... in French). */
+const UNIT_KEYS = [
+  "terminal.units.bytes",
+  "terminal.units.kb",
+  "terminal.units.mb",
+  "terminal.units.gb",
+  "terminal.units.tb",
+  "terminal.units.pb",
+] as const;
+
 export function formatBytes(bytes: number | null | undefined, digits = 1): string {
   if (bytes === null || bytes === undefined || Number.isNaN(bytes)) return "-";
-  const units = ["o", "Ko", "Mo", "Go", "To", "Po"];
   let value = bytes;
   let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
+  while (value >= 1024 && unit < UNIT_KEYS.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  return `${unit === 0 ? Math.round(value) : value.toFixed(digits)} ${units[unit]}`;
+  return `${unit === 0 ? Math.round(value) : localNumber(value.toFixed(digits))} ${tr(UNIT_KEYS[unit]!)}`;
 }
 
 export function formatRate(bytesPerSec: number | null): string {
@@ -37,9 +47,9 @@ export function formatUptime(sec: number): string {
   const days = Math.floor(sec / 86400);
   const hours = Math.floor((sec % 86400) / 3600);
   const minutes = Math.floor((sec % 3600) / 60);
-  if (days > 0) return `${days} j ${hours} h`;
-  if (hours > 0) return `${hours} h ${minutes} min`;
-  return `${minutes} min`;
+  if (days > 0) return tr("terminal.units.uptimeDays", { days, hours });
+  if (hours > 0) return tr("terminal.units.uptimeHours", { hours, minutes });
+  return tr("terminal.units.uptimeMinutes", { minutes });
 }
 
 export function joinPath(dir: string, name: string): string {
@@ -201,10 +211,18 @@ export const selectionStore = createStore<{
   multiExcluded: {},
 });
 
-/** "1,5 Go" style decimals, as MobaXterm shows them in a French locale. */
-export function frNumber(text: string): string {
-  return text.replace(/(\d)\.(\d)/g, "$1,$2");
+/**
+ * Decimals in the app language: "1.5" in English and Korean, "1,5" in French (as MobaXterm
+ * shows them in a French locale). Replaces the dot of every decimal number in `text`.
+ */
+export function localNumber(text: string): string {
+  const separator = tr("terminal.units.decimalSeparator");
+  if (separator === ".") return text;
+  return text.replace(/(\d)\.(\d)/g, (_m, a: string, b: string) => `${a}${separator}${b}`);
 }
+
+/** Former name of `localNumber` (it now follows the app language). */
+export const frNumber = localNumber;
 
 /* ------------------------------------------------------------------ */
 /* Styles                                                              */

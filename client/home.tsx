@@ -11,6 +11,7 @@ import { dialogStore } from "./dialog-store";
 import { lastScreens, ScreenLines } from "./terminal-view";
 import { errorMessage, isHovered, MONO, MONO_SURFACE, webProps, type AppTab, type Styles } from "./util";
 import { Btn, ErrorBox, IconBtn } from "./widgets";
+import { useT } from "./i18n";
 
 /** Home tab (MobaXterm welcome screen) and the workspace picker of the SSH page. */
 
@@ -20,6 +21,7 @@ import { Btn, ErrorBox, IconBtn } from "./widgets";
 
 export function WorkspacePicker({ s, paseo, open, onClose }: { s: Styles; paseo: PaseoApi; open: boolean; onClose(): void }) {
   s = s.modal; // dialogs keep the Paseo theme
+  const t = useT();
   const settings = useSettings(prefsSettings);
   const query = useQuery({ queryKey: ["ssh-manager", "workspaces"], queryFn: () => paseo.workspaces.list(), enabled: open });
   const current = settings.status === "ready" ? settings.values.workspaceId : "";
@@ -28,12 +30,12 @@ export function WorkspacePicker({ s, paseo, open, onClose }: { s: Styles; paseo:
     onClose();
   };
   return (
-    <Modal title="Workspace des terminaux SSH" open={open} onOpenChange={(o) => !o && onClose()}>
+    <Modal title={t("app.workspacePickerTitle")} open={open} onOpenChange={(o) => !o && onClose()}>
       <Modal.Content>
-        <Text style={s.modal.muted}>Les terminaux ouverts depuis cette page sont créés dans ce workspace Paseo (et visibles dans ses onglets).</Text>
+        <Text style={s.modal.muted}>{t("app.workspacePickerHint")}</Text>
         <Pressable onPress={() => choose("")} style={[s.modal.row, { gap: 8, paddingVertical: 6 }]}>
           <Icon name={current === "" ? "CircleCheck" : "Circle"} size={16} color={s.modal.c.accent} />
-          <Text style={s.modal.text}>Dossier personnel de l'hôte Paseo (par défaut)</Text>
+          <Text style={s.modal.text}>{t("app.workspaceHomeDefault")}</Text>
         </Pressable>
         {query.isLoading ? <ActivityIndicator color={s.modal.c.accent} /> : null}
         {query.error ? <ErrorBox s={s.modal} message={errorMessage(query.error)} /> : null}
@@ -80,6 +82,7 @@ function BigButton({ s, icon, label, color, onPress }: { s: Styles; icon: string
 }
 
 export function Home({ s, servers, onOpen }: { s: Styles; servers: readonly Server[]; onOpen(id: string): void }) {
+  const t = useT();
   const recent = servers
     .filter((x) => x.lastUsed)
     .slice()
@@ -92,17 +95,17 @@ export function Home({ s, servers, onOpen }: { s: Styles; servers: readonly Serv
           <Icon name="SquareTerminal" size={40} color={s.x.ssh} />
           <Text style={{ color: s.c.foreground, fontSize: 30, fontWeight: "300" }}>SSH Manager</Text>
         </View>
-        <Text style={s.muted}>Client SSH, navigateur SFTP et outils réseau pour Paseo</Text>
+        <Text style={s.muted}>{t("app.tagline")}</Text>
       </View>
       <View style={[s.row, { gap: 16, flexWrap: "wrap", justifyContent: "center" }]}>
-        <BigButton s={s} icon="MonitorCog" label="Nouvelle session" color={s.x.ssh} onPress={() => dialogStore.set({ kind: "new" })} />
-        <BigButton s={s} icon="FileDown" label="Importer MobaXterm" color={s.x.orange} onPress={() => dialogStore.set({ kind: "import-moba" })} />
-        <BigButton s={s} icon="FileKey" label="Importer ~/.ssh/config" color={s.x.green} onPress={() => dialogStore.set({ kind: "import-ssh" })} />
+        <BigButton s={s} icon="MonitorCog" label={t("app.newSession")} color={s.x.ssh} onPress={() => dialogStore.set({ kind: "new" })} />
+        <BigButton s={s} icon="FileDown" label={t("app.importMoba")} color={s.x.orange} onPress={() => dialogStore.set({ kind: "import-moba" })} />
+        <BigButton s={s} icon="FileKey" label={t("app.importSshConfig")} color={s.x.green} onPress={() => dialogStore.set({ kind: "import-ssh" })} />
       </View>
       <View style={{ width: "100%", maxWidth: 520, gap: 6 }}>
-        <Text style={[s.text, { fontWeight: "600" }]}>Sessions récentes</Text>
+        <Text style={[s.text, { fontWeight: "600" }]}>{t("app.recentSessions")}</Text>
         <View style={{ height: 1, backgroundColor: s.c.border }} />
-        {recent.length === 0 ? <Text style={s.muted}>Aucune session récente. Double-cliquez une session dans "User sessions".</Text> : null}
+        {recent.length === 0 ? <Text style={s.muted}>{t("app.noRecentSessions")}</Text> : null}
         {recent.map((x) => (
           <Pressable
             key={x.id}
@@ -115,10 +118,7 @@ export function Home({ s, servers, onOpen }: { s: Styles; servers: readonly Serv
           </Pressable>
         ))}
       </View>
-      <Text style={[s.small, { textAlign: "center", maxWidth: 520 }]}>
-        Astuce : tapez user@hote dans "Quick connect" puis Entrée pour une connexion rapide. Clic droit (ou appui long) sur une session pour
-        son menu.
-      </Text>
+      <Text style={[s.small, { textAlign: "center", maxWidth: 520 }]}>{t("app.homeTip")}</Text>
     </ScrollView>
   );
 }

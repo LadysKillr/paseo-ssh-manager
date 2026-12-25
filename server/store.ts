@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, wri
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Server, ServerInput } from "../shared/rpc";
+import { st } from "./i18n";
 
 export interface StoredServer {
   id: string;
@@ -21,6 +22,12 @@ export interface StoredServer {
   color?: string;
   lastUsed?: number;
 }
+
+/**
+ * Windows daemon host: OpenSSH for Windows has no shared connections (ControlMaster), no `sh`
+ * for askpass scripts and no `env` command, so those paths use Windows equivalents.
+ */
+export const IS_WINDOWS = process.platform === "win32";
 
 /** mkdir + chmod once per directory (these helpers are called for every ssh command). */
 const ensured = new Set<string>();
@@ -101,12 +108,12 @@ function writeServers(servers: StoredServer[]): void {
 
 export function getServer(id: string): StoredServer {
   const server = readServers().find((s) => s.id === id);
-  if (!server) throw new Error(`Serveur introuvable (${id})`);
+  if (!server) throw new Error(st("serverNotFound", { id }));
   return server;
 }
 
 function secretFile(id: string): string {
-  if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Identifiant invalide");
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(st("invalidId"));
   return join(secretsDir(), id);
 }
 
@@ -124,19 +131,28 @@ export function hasPassword(id: string): boolean {
  */
 const askpassWritten = new Map<string, string>();
 
+function askpassFile(id: string): string {
+  return join(secretsDir(), `${id}.askpass.${IS_WINDOWS ? "cmd" : "sh"}`);
+}
+
 export function askpassScript(server: StoredServer): string | null {
   const id = server.id;
   const pw = hasPassword(id) ? secretFile(id) : null;
   const kpFile = keyPassphraseFile(server.identityFile);
   const kp = kpFile && existsSync(kpFile) ? kpFile : null;
   if (!pw && !kp) return null;
-  const quote = (p: string) => `'${p.replace(/'/g, "'\\''")}'`;
-  const script = join(secretsDir(), `${id}.askpass.sh`);
-  const lines = ["#!/bin/sh", 'case "$1" in'];
-  if (kp) lines.push(`  *assphrase*) cat ${quote(kp)} ;;`);
-  if (pw) lines.push(`  *assword*|*assphrase*|*PIN*) cat ${quote(pw)} ;;`);
-  lines.push("  *) exit 1 ;;", "esac", "");
-  const body = lines.join("\n");
+  const script = askpassFile(id);
+  let body: string;
+  if (IS_WINDOWS) {
+    body = windowsAskpass(kp, pw);
+  } else {
+    const quote = (p: string) => `'${p.replace(/'/g, "'\\''")}'`;
+    const lines = ["#!/bin/sh", 'case "$1" in'];
+    if (kp) lines.push(`  *assphrase*) cat ${quote(kp)} ;;`);
+    if (pw) lines.push(`  *assword*|*assphrase*|*PIN*) cat ${quote(pw)} ;;`);
+    lines.push("  *) exit 1 ;;", "esac", "");
+    body = lines.join("\n");
+  }
   // Called for every ssh command: write only when the content changed.
   if (askpassWritten.get(script) !== body || !existsSync(script)) {
     writeFileSync(script, body, { mode: 0o700 });
@@ -144,6 +160,81 @@ export function askpassScript(server: StoredServer): string | null {
     askpassWritten.set(script, body);
   }
   return script;
+}
+
+/** A path inside double quotes in a .cmd file: only % is still expanded there. */
+function cmdQuote(path: string): string {
+  return `"${path.replace(/%/g, "%%")}"`;
+}
+
+/**
+ * Windows askpass (.cmd), same rules as the sh version: the key passphrase for passphrase
+ * prompts, the password for password / passphrase / PIN prompts, exit 1 for anything else
+ * (host key confirmation). The prompt is only read through delayed expansion, so quotes,
+ * parentheses and & in it are harmless; the secret files are printed with `type`.
+ */
+export function windowsAskpass(kp: string | null, pw: string | null): string {
+  const lines = ["@echo off", 'set "P=%~1"', "if not defined P exit /b 1", "setlocal EnableDelayedExpansion"];
+  const when = (word: string, label: string) => lines.push(`if not "!P:${word}=!"=="!P!" (endlocal & goto ${label})`);
+  if (kp) when("assphrase", "kp");
+  if (pw) {
+    when("assword", "pw");
+    when("assphrase", "pw");
+    when("PIN", "pw");
+  }
+  lines.push("endlocal", "exit /b 1");
+  if (kp) lines.push(":kp", `type ${cmdQuote(kp)}`, "exit /b 0");
+  if (pw) lines.push(":pw", `type ${cmdQuote(pw)}`, "exit /b 0");
+  return lines.join("\r\n") + "\r\n";
+}
+
+/** Windows askpass printing one secret file for every prompt (ssh-keygen, key checks). */
+export function windowsAskpassAlways(secretFile: string): string {
+  return ["@echo off", `type ${cmdQuote(secretFile)}`, ""].join("\r\n");
+}
+
+/**
+ * Windows terminal launcher. Paseo terminals take a command and arguments but no environment,
+ * and Windows has no `env` command: this Node script receives the real command, its arguments
+ * and the extra variables (SSH_ASKPASS...) as base64url JSON, then runs it in the same console.
+ */
+const LAUNCHER = `"use strict";
+const { spawn } = require("node:child_process");
+let payload;
+try {
+  payload = JSON.parse(Buffer.from(process.argv[2] || "", "base64url").toString("utf8"));
+} catch {
+  process.stderr.write("ssh-manager launcher: invalid arguments\\n");
+  process.exit(255);
+}
+const child = spawn(payload.command, payload.args, { stdio: "inherit", env: { ...process.env, ...payload.env } });
+child.on("error", (err) => {
+  process.stderr.write("ssh-manager launcher: " + err.message + "\\n");
+  process.exit(255);
+});
+child.on("exit", (code) => process.exit(code ?? 255));
+`;
+
+let launcherWritten: string | null = null;
+
+/**
+ * Command running `command args` with extra environment variables on a Windows daemon host, or
+ * null when the daemon does not run on plain Node (Electron would open its app window).
+ */
+export function windowsEnvLaunch(
+  command: string,
+  args: string[],
+  env: Record<string, string>,
+): { command: string; args: string[] } | null {
+  if (process.versions.electron) return null;
+  const file = join(ensureDir(join(dataDir(), "bin")), "launch.cjs");
+  // Checked once per plugin start (and again if the file disappears).
+  if (launcherWritten !== file || !existsSync(file)) {
+    if (!existsSync(file) || readFileSync(file, "utf8") !== LAUNCHER) writeFileSync(file, LAUNCHER);
+    launcherWritten = file;
+  }
+  const payload = Buffer.from(JSON.stringify({ command, args, env })).toString("base64url");
+  return { command: process.execPath, args: [file, payload] };
 }
 
 function clean(value: string | undefined): string | undefined {
@@ -184,7 +275,7 @@ export function saveServer(input: ServerInput): StoredServer {
     const file = secretFile(id);
     if (input.password === "") {
       rmSync(file, { force: true });
-      rmSync(join(secretsDir(), `${id}.askpass.sh`), { force: true });
+      rmSync(askpassFile(id), { force: true });
     } else {
       writeFileSync(file, input.password, { mode: 0o600 });
       chmodSync(file, 0o600);
@@ -256,7 +347,7 @@ export function deleteServer(id: string): void {
   writeServers(readServers().filter((s) => s.id !== id));
   try {
     rmSync(secretFile(id), { force: true });
-    rmSync(join(secretsDir(), `${id}.askpass.sh`), { force: true });
+    rmSync(askpassFile(id), { force: true });
   } catch {
     /* ignore */
   }

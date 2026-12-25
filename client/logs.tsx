@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { logsDeleteRpc, logsListRpc, logsReadRpc } from "../shared/rpc";
+import { useT } from "./i18n";
 import { errorMessage, formatBytes, formatDate, MONO, type Styles } from "./util";
 import { useVisible } from "./visibility";
 import { base64ToBytes, confirmAction, isWeb, saveDownload } from "./web";
@@ -13,6 +14,7 @@ export const LOGS_KEY = ["ssh-manager", "logs"];
 
 /** Session logs recorded on the Paseo host (MobaXterm "log terminal output"). */
 export function Logs({ s }: { s: Styles }) {
+  const t = useT();
   const list = useRpc(logsListRpc);
   const read = useRpc(logsReadRpc);
   const del = useRpc(logsDeleteRpc);
@@ -45,7 +47,7 @@ export function Logs({ s }: { s: Styles }) {
   };
 
   const remove = async (name: string) => {
-    if (!(await confirmAction("Supprimer le journal", `Supprimer ${name} ?`, "Supprimer"))) return;
+    if (!(await confirmAction(t("terminal.logs.deleteTitle"), t("terminal.logs.deleteMessage", { name }), t("common.delete")))) return;
     try {
       await del({ name });
       void qc.invalidateQueries({ queryKey: LOGS_KEY });
@@ -58,12 +60,9 @@ export function Logs({ s }: { s: Styles }) {
   const active = new Set(query.data?.active ?? []);
   return (
     <View style={{ padding: 12, gap: 8, maxWidth: 900, width: "100%" }}>
-      <Text style={s.muted}>
-        Journaux enregistrés sur l'hôte Paseo (~/.paseo/plugin-data/ssh-manager/logs), en texte brut sans codes couleur. Activez l'enregistrement par
-        session (paramètres avancés) ou pour un onglet (clic droit sur l'onglet).
-      </Text>
+      <Text style={s.muted}>{t("terminal.logs.intro", { path: "~/.paseo/plugin-data/ssh-manager/logs" })}</Text>
       {query.error ? <ErrorBox s={s} message={errorMessage(query.error)} /> : null}
-      {query.data && files.length === 0 ? <Empty s={s} icon="ScrollText" text="Aucun journal pour l'instant." /> : null}
+      {query.data && files.length === 0 ? <Empty s={s} icon="ScrollText" text={t("terminal.logs.empty")} /> : null}
       {files.map((f) => (
         <View key={f.name} style={[s.card, s.row, { padding: 8, gap: 8 }]}>
           <Icon name="ScrollText" size={16} color={active.has(f.name) ? s.x.red : s.c.foregroundMuted} />
@@ -73,11 +72,11 @@ export function Logs({ s }: { s: Styles }) {
             </Text>
             <Text style={s.small}>
               {formatBytes(f.size)}  -  {formatDate(f.mtime)}
-              {active.has(f.name) ? "  -  enregistrement en cours" : ""}
+              {active.has(f.name) ? `  -  ${t("terminal.logs.recording")}` : ""}
             </Text>
           </View>
-          {isWeb ? <Btn s={s} compact icon="Download" label="Télécharger" busy={busy === f.name} onPress={() => void download(f.name)} /> : null}
-          {!active.has(f.name) ? <IconBtn s={s} icon="Trash2" label="Supprimer" color={s.x.red} onPress={() => void remove(f.name)} /> : null}
+          {isWeb ? <Btn s={s} compact icon="Download" label={t("terminal.logs.download")} busy={busy === f.name} onPress={() => void download(f.name)} /> : null}
+          {!active.has(f.name) ? <IconBtn s={s} icon="Trash2" label={t("common.delete")} color={s.x.red} onPress={() => void remove(f.name)} /> : null}
         </View>
       ))}
     </View>

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { serversDeleteRpc, serversDisconnectRpc, type Server, type ServerStatus } from "../shared/rpc";
 import { serverLabel, useRefreshServers } from "./data";
+import { useT, type T } from "./i18n";
 import { MobaImportModal } from "./moba-import";
 import { ImportModal, ServerFormModal } from "./server-form";
 import { afterMenu, createDoublePress, errorMessage, isHovered, pressProps, useLinger, useStore, webProps, type Styles } from "./util";
@@ -102,17 +103,18 @@ function statusColor(s: Styles, st: ServerStatus | undefined): string {
   return s.x.red;
 }
 
-function statusText(st: ServerStatus | undefined): string {
-  if (!st) return "statut inconnu";
-  if (st.connected) return "connecté";
-  if (st.reachable) return st.latencyMs !== null ? `joignable, ${st.latencyMs} ms` : "joignable";
-  return `injoignable${st.error ? ` (${st.error})` : ""}`;
+function statusText(t: T, st: ServerStatus | undefined): string {
+  if (!st) return t("sessions.list.statusUnknown");
+  if (st.connected) return t("sessions.list.connected");
+  if (st.reachable) return st.latencyMs !== null ? t("sessions.list.reachableMs", { ms: st.latencyMs }) : t("sessions.list.reachable");
+  return st.error ? t("sessions.list.unreachableError", { error: st.error }) : t("sessions.list.unreachable");
 }
 
 type Menu = { kind: "server"; server: Server } | { kind: "folder"; node: FolderNode } | null;
 
 export function Sessions(props: SessionsProps) {
   const { s, servers, statuses, selectedId, filter } = props;
+  const t = useT();
   const touch = !!props.touch;
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<Menu>(null);
@@ -126,7 +128,7 @@ export function Sessions(props: SessionsProps) {
   const filtering = filter.trim().length > 0;
 
   const remove = async (server: Server) => {
-    if (!(await confirmAction("Supprimer la session", `Supprimer la session "${server.name}" ?`, "Supprimer"))) return;
+    if (!(await confirmAction(t("sessions.list.deleteSession"), t("sessions.list.deleteConfirm", { name: server.name }), t("common.delete")))) return;
     try {
       await del({ id: server.id });
       refresh();
@@ -171,7 +173,7 @@ export function Sessions(props: SessionsProps) {
             <Icon name={closed ? "Folder" : "FolderOpen"} size={touch ? 18 : 14} color={s.x.folder} />
           )}
           <Text selectable={false} style={[s.text, { fontSize: touch ? 15 : 12, fontWeight: isRoot ? "600" : "400" }]} numberOfLines={1}>
-            {isRoot ? "User sessions" : node.name}
+            {isRoot ? t("sessions.list.rootFolder") : node.name}
           </Text>
           {isRoot ? null : <Text selectable={false} style={s.small}>({allServers(node).length})</Text>}
         </Pressable>
@@ -209,7 +211,7 @@ export function Sessions(props: SessionsProps) {
         onLongPress={() => setMenu({ kind: "server", server })}
         {...contextMenu({ kind: "server", server })}
         // @ts-expect-error title is a react-native-web prop (tooltip)
-        title={`${serverLabel(server)}\n${statusText(st)}\nDouble-clic : ouvrir, clic droit : menu`}
+        title={`${serverLabel(server)}\n${statusText(t, st)}\n${t("sessions.list.rowHint")}`}
         style={(state) => [
           s.row,
           {
@@ -244,11 +246,11 @@ export function Sessions(props: SessionsProps) {
           </Text>
         )}
         {touch ? (
-          <IconBtn s={s} icon="EllipsisVertical" label="Menu de la session" size={20} onPress={() => setMenu({ kind: "server", server })} />
+          <IconBtn s={s} icon="EllipsisVertical" label={t("sessions.list.sessionMenu")} size={20} onPress={() => setMenu({ kind: "server", server })} />
         ) : active ? (
           <View style={[s.row, { gap: 0 }]}>
-            <IconBtn s={s} icon="Play" label="Ouvrir la session" size={13} color={s.x.green} onPress={() => props.onTerminal({ id: server.id })} />
-            <IconBtn s={s} icon="EllipsisVertical" label="Menu" size={13} onPress={() => setMenu({ kind: "server", server })} />
+            <IconBtn s={s} icon="Play" label={t("sessions.list.openSession")} size={13} color={s.x.green} onPress={() => props.onTerminal({ id: server.id })} />
+            <IconBtn s={s} icon="EllipsisVertical" label={t("sessions.list.menu")} size={13} onPress={() => setMenu({ kind: "server", server })} />
           </View>
         ) : null}
       </Pressable>
@@ -259,35 +261,35 @@ export function Sessions(props: SessionsProps) {
     if (m.kind === "folder") {
       const list = allServers(m.node);
       return [
-        { icon: "Play", label: `Ouvrir toutes les sessions du dossier (${list.length})`, color: s.x.green, fn: () => list.forEach((x) => props.onTerminal({ id: x.id })) },
-        { icon: "Plus", label: "Nouvelle session dans ce dossier", fn: () => dialogStore.set({ kind: "new", group: m.node.path }) },
+        { icon: "Play", label: t("sessions.list.openAllInFolder", { n: list.length }), color: s.x.green, fn: () => list.forEach((x) => props.onTerminal({ id: x.id })) },
+        { icon: "Plus", label: t("sessions.list.newSessionInFolder"), fn: () => dialogStore.set({ kind: "new", group: m.node.path }) },
       ];
     }
     const server = m.server;
     const st = statuses[server.id];
     const items = [
-      { icon: "Play", label: "Exécuter (ouvrir la session)", color: s.x.green, fn: () => props.onTerminal({ id: server.id }) },
-      { icon: "FolderTree", label: "Explorer les fichiers (SFTP)", color: s.x.orange, fn: () => props.onFiles(server.id) },
-      { icon: "Activity", label: "Monitoring", fn: () => props.onMonitor(server.id) },
-      { icon: "Pencil", label: "Modifier la session", fn: () => dialogStore.set({ kind: "edit", server }) },
-      { icon: "CopyPlus", label: "Dupliquer la session", fn: () => dialogStore.set({ kind: "duplicate", server }) },
+      { icon: "Play", label: t("sessions.list.run"), color: s.x.green, fn: () => props.onTerminal({ id: server.id }) },
+      { icon: "FolderTree", label: t("sessions.list.browseFiles"), color: s.x.orange, fn: () => props.onFiles(server.id) },
+      { icon: "Activity", label: t("sessions.list.monitoring"), fn: () => props.onMonitor(server.id) },
+      { icon: "Pencil", label: t("sessions.list.editSession"), fn: () => dialogStore.set({ kind: "edit", server }) },
+      { icon: "CopyPlus", label: t("sessions.list.duplicateSession"), fn: () => dialogStore.set({ kind: "duplicate", server }) },
       {
         icon: "Clipboard",
-        label: "Copier la commande ssh",
-        fn: () => void copyText(`ssh ${server.port ? `-p ${server.port} ` : ""}${server.user ? `${server.user}@` : ""}${server.host}`).then(() => toast.show("Copié")),
+        label: t("sessions.list.copySshCommand"),
+        fn: () => void copyText(`ssh ${server.port ? `-p ${server.port} ` : ""}${server.user ? `${server.user}@` : ""}${server.host}`).then(() => toast.show(t("sessions.list.copied"))),
       },
     ];
     if (st?.connected) {
-      items.push({ icon: "Unplug", label: "Fermer la connexion partagée", fn: () => void disconnect({ id: server.id }).then(refresh) });
+      items.push({ icon: "Unplug", label: t("sessions.list.closeSharedConnection"), fn: () => void disconnect({ id: server.id }).then(refresh) });
     }
-    items.push({ icon: "Trash2", label: "Supprimer la session", color: s.x.red, fn: () => void remove(server) });
+    items.push({ icon: "Trash2", label: t("sessions.list.deleteSession"), color: s.x.red, fn: () => void remove(server) });
     return items;
   };
 
   return (
     <View>
       {servers.length === 0 ? (
-        <Empty s={s} icon="Star" text="Aucune session. Créez-en une ou importez vos sessions MobaXterm." />
+        <Empty s={s} icon="Star" text={t("sessions.list.empty")} />
       ) : (
         renderFolder(tree, 0)
       )}
@@ -299,7 +301,7 @@ export function Sessions(props: SessionsProps) {
         >
           <Modal.Content>
             {menuL.shown.kind === "server" ? (
-              <Text style={s.modal.small}>{`${serverLabel(menuL.shown.server)}  -  ${statusText(statuses[menuL.shown.server.id])}`}</Text>
+              <Text style={s.modal.small}>{`${serverLabel(menuL.shown.server)}  -  ${statusText(t, statuses[menuL.shown.server.id])}`}</Text>
             ) : null}
             {menuItems(menuL.shown).map((item) => (
               <Pressable

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { serversSaveRpc, sshConfigImportRpc, sshConfigScanRpc, type Server } from "../shared/rpc";
 import { useRefreshServers } from "./data";
+import { useT } from "./i18n";
 import { useKeys } from "./keys-manager";
 import { errorMessage, type Styles } from "./util";
 import { Btn, Check, ErrorBox, Tabs } from "./widgets";
@@ -70,11 +71,12 @@ export function ServerFormModal({
   onClose(): void;
 }) {
   s = s.modal; // dialogs keep the Paseo theme
+  const t = useT();
   const save = useRpc(serversSaveRpc);
   const refresh = useRefreshServers();
   const toast = useToast();
   const [tab, setTab] = useState<FormTab>("basic");
-  const [name, setName] = useState(server ? (duplicate ? `${server.name} (copie)` : server.name) : "");
+  const [name, setName] = useState(server ? (duplicate ? t("sessions.form.copyName", { name: server.name }) : server.name) : "");
   const [host, setHost] = useState(server?.host ?? "");
   const [port, setPort] = useState(server?.port ? String(server.port) : "22");
   const [specifyUser, setSpecifyUser] = useState(!!server?.user || !server);
@@ -96,7 +98,7 @@ export function ServerFormModal({
   const mutation = useMutation({
     mutationFn: () => {
       const p = port.trim() ? Number(port) : undefined;
-      if (p !== undefined && (!Number.isInteger(p) || p < 1 || p > 65535)) throw new Error("Port invalide");
+      if (p !== undefined && (!Number.isInteger(p) || p < 1 || p > 65535)) throw new Error(t("sessions.form.invalidPort"));
       return save({
         id: editing?.id,
         name: name.trim() || (specifyUser && user.trim() ? `${user.trim()}@${host.trim()}` : host.trim()),
@@ -116,13 +118,13 @@ export function ServerFormModal({
       });
     },
     onSuccess: () => {
-      toast.show(editing ? "Session modifiée" : "Session créée", { variant: "success" });
+      toast.show(editing ? t("sessions.form.updated") : t("sessions.form.created"), { variant: "success" });
       refresh();
       onClose();
     },
   });
 
-  const title = editing ? `Paramètres de la session : ${editing.name}` : "Paramètres de la session";
+  const title = editing ? t("sessions.form.titleEdit", { name: editing.name }) : t("sessions.form.title");
 
   return (
     <Modal title={title} open={open} onOpenChange={(o) => !o && onClose()}>
@@ -143,10 +145,7 @@ export function ServerFormModal({
             <Icon name="SquareTerminal" size={26} color={s.x.ssh} />
             <Text style={[s.text, { fontWeight: "600" }]}>SSH</Text>
           </View>
-          <Text style={[s.muted, { flex: 1 }]}>
-            Session SSH ouverte dans un terminal Paseo. Le navigateur de fichiers (SFTP), le monitoring et le multi-exec partagent la
-            même connexion.
-          </Text>
+          <Text style={[s.muted, { flex: 1 }]}>{t("sessions.form.sshIntro")}</Text>
         </View>
 
         <Tabs<FormTab>
@@ -154,19 +153,19 @@ export function ServerFormModal({
           value={tab}
           onChange={setTab}
           options={[
-            { value: "basic", label: "Paramètres SSH de base", icon: "Settings" },
-            { value: "advanced", label: "Paramètres SSH avancés", icon: "Wrench" },
-            { value: "network", label: "Réseau", icon: "Network" },
-            { value: "bookmark", label: "Favori", icon: "Star" },
+            { value: "basic", label: t("sessions.form.tabBasic"), icon: "Settings" },
+            { value: "advanced", label: t("sessions.form.tabAdvanced"), icon: "Wrench" },
+            { value: "network", label: t("sessions.form.tabNetwork"), icon: "Network" },
+            { value: "bookmark", label: t("sessions.form.tabBookmark"), icon: "Star" },
           ]}
         />
 
         {tab === "basic" ? (
           <View style={{ gap: 12 }}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "flex-end" }}>
-              <Field s={s} label="Hôte distant *" value={host} onChange={setHost} placeholder="192.168.1.10 ou alias ~/.ssh/config" />
+              <Field s={s} label={t("sessions.form.remoteHost")} value={host} onChange={setHost} placeholder={t("sessions.form.remoteHostPlaceholder")} />
               <View style={{ gap: 4, flexGrow: 1, flexBasis: 220 }}>
-                <Check s={s} checked={specifyUser} onToggle={() => setSpecifyUser(!specifyUser)} label="Spécifier l'utilisateur" />
+                <Check s={s} checked={specifyUser} onToggle={() => setSpecifyUser(!specifyUser)} label={t("sessions.form.specifyUser")} />
                 <TextInput
                   value={user}
                   onChangeText={setUser}
@@ -179,7 +178,7 @@ export function ServerFormModal({
                 />
               </View>
               <View style={{ gap: 4, width: 90 }}>
-                <Text style={s.muted}>Port</Text>
+                <Text style={s.muted}>{t("common.port")}</Text>
                 <TextInput value={port} onChangeText={setPort} keyboardType="numeric" style={s.input} />
               </View>
             </View>
@@ -189,10 +188,10 @@ export function ServerFormModal({
         {tab === "advanced" ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
             <View style={{ gap: 6, flexBasis: "100%" }}>
-              <Field s={s} label="Clé privée (chemin sur l'hôte Paseo)" value={identityFile} onChange={setIdentityFile} placeholder="~/.ssh/id_ed25519" />
+              <Field s={s} label={t("sessions.form.privateKey")} value={identityFile} onChange={setIdentityFile} placeholder="~/.ssh/id_ed25519" />
               {(keys.data?.keys ?? []).length ? (
                 <View style={[s.row, { gap: 6, flexWrap: "wrap" }]}>
-                  <Text style={s.small}>Coffre de clés :</Text>
+                  <Text style={s.small}>{t("sessions.form.keyVault")}</Text>
                   {(keys.data?.keys ?? []).map((k) => (
                     <Pressable
                       key={k.id}
@@ -203,62 +202,62 @@ export function ServerFormModal({
                       <Text style={s.small}>{k.name}</Text>
                     </Pressable>
                   ))}
-                  {identityFile ? <Btn s={s} compact label="Aucune" onPress={() => setIdentityFile("")} /> : null}
+                  {identityFile ? <Btn s={s} compact label={t("sessions.form.noKey")} onPress={() => setIdentityFile("")} /> : null}
                 </View>
               ) : (
-                <Text style={s.small}>Ajoutez vos clés dans l'onglet Clés (icône clé de la barre de gauche).</Text>
+                <Text style={s.small}>{t("sessions.form.addKeysHint")}</Text>
               )}
             </View>
             <Field
               s={s}
-              label={editing?.hasPassword ? "Mot de passe (enregistré, vide = inchangé)" : "Mot de passe (optionnel)"}
+              label={editing?.hasPassword ? t("sessions.form.passwordSaved") : t("sessions.form.passwordOptional")}
               value={password}
               onChange={setPassword}
               secure
-              hint="Stocké sur l'hôte Paseo (fichier 0600) et passé à ssh via SSH_ASKPASS. Une clé reste préférable."
+              hint={t("sessions.form.passwordHint")}
             />
-            <Field s={s} label="Dossier de départ (cd à la connexion)" value={startDir} onChange={setStartDir} placeholder="~/projets" />
+            <Field s={s} label={t("sessions.form.startDir")} value={startDir} onChange={setStartDir} placeholder={t("sessions.form.startDirPlaceholder")} />
             <Field
               s={s}
-              label="Commande au démarrage (Execute command)"
+              label={t("sessions.form.startCommand")}
               value={startCommand}
               onChange={setStartCommand}
-              placeholder="htop   ou   tmux attach || tmux"
-              hint="Exécutée après la connexion, puis le shell reste ouvert."
+              placeholder={t("sessions.form.startCommandPlaceholder")}
+              hint={t("sessions.form.startCommandHint")}
             />
-            <Field s={s} label="Options ssh supplémentaires" value={extraArgs} onChange={setExtraArgs} placeholder="-C -X -o ServerAliveCountMax=5" />
+            <Field s={s} label={t("sessions.form.extraArgs")} value={extraArgs} onChange={setExtraArgs} placeholder="-C -X -o ServerAliveCountMax=5" />
             <View style={{ gap: 6, flexBasis: "100%" }}>
               <Check
                 s={s}
                 checked={autoReconnect}
                 onToggle={() => setAutoReconnect(!autoReconnect)}
-                label="Reconnexion automatique si la session est coupée (réseau, redémarrage du serveur)"
+                label={t("sessions.form.autoReconnect")}
               />
               <Check
                 s={s}
                 checked={logSession}
                 onToggle={() => setLogSession(!logSession)}
-                label="Enregistrer automatiquement chaque session dans un journal (.log)"
+                label={t("sessions.form.logSession")}
               />
             </View>
             {editing?.hasPassword ? (
-              <Check s={s} checked={removePassword} onToggle={() => setRemovePassword(!removePassword)} label="Supprimer le mot de passe enregistré" />
+              <Check s={s} checked={removePassword} onToggle={() => setRemovePassword(!removePassword)} label={t("sessions.form.removePassword")} />
             ) : null}
           </View>
         ) : null}
 
         {tab === "network" ? (
           <View style={{ gap: 8 }}>
-            <Field s={s} label="Passerelle SSH (jump host)" value={jumpHost} onChange={setJumpHost} placeholder="user@bastion:22" />
-            <Text style={s.small}>Équivalent du "Connect through SSH gateway" de MobaXterm (ssh -J).</Text>
+            <Field s={s} label={t("sessions.form.jumpHost")} value={jumpHost} onChange={setJumpHost} placeholder="user@bastion:22" />
+            <Text style={s.small}>{t("sessions.form.jumpHostHint")}</Text>
           </View>
         ) : null}
 
         {tab === "bookmark" ? (
           <View style={{ gap: 12 }}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-              <Field s={s} label="Nom de la session" value={name} onChange={setName} placeholder={host || "web-01 (Prod)"} />
-              <Field s={s} label="Dossier (sous-dossiers avec /)" value={group} onChange={setGroup} placeholder={groups[0] ?? "Prod/Web"} />
+              <Field s={s} label={t("sessions.form.sessionName")} value={name} onChange={setName} placeholder={host || "web-01 (Prod)"} />
+              <Field s={s} label={t("sessions.form.folder")} value={group} onChange={setGroup} placeholder={groups[0] ?? "Prod/Web"} />
             </View>
             {groups.length ? (
               <View style={[s.row, { gap: 6, flexWrap: "wrap" }]}>
@@ -271,12 +270,12 @@ export function ServerFormModal({
               </View>
             ) : null}
             <View style={{ gap: 6 }}>
-              <Text style={s.muted}>Couleur de l'onglet</Text>
+              <Text style={s.muted}>{t("sessions.form.tabColor")}</Text>
               <View style={[s.row, { gap: 8 }]}>
                 {COLORS.map((c) => (
                   <Pressable
                     key={c || "none"}
-                    accessibilityLabel={c || "Aucune couleur"}
+                    accessibilityLabel={c || t("sessions.form.noColor")}
                     onPress={() => setColor(c)}
                     style={{
                       width: 22,
@@ -295,8 +294,8 @@ export function ServerFormModal({
 
         {mutation.error ? <ErrorBox s={s} message={errorMessage(mutation.error)} /> : null}
         <View style={[s.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Btn s={s} label="Annuler" icon="X" onPress={onClose} />
-          <Btn s={s} primary icon="Check" label="OK" disabled={!host.trim()} busy={mutation.isPending} onPress={() => mutation.mutate()} />
+          <Btn s={s} label={t("common.cancel")} icon="X" onPress={onClose} />
+          <Btn s={s} primary icon="Check" label={t("common.ok")} disabled={!host.trim()} busy={mutation.isPending} onPress={() => mutation.mutate()} />
         </View>
       </Modal.Content>
     </Modal>
@@ -305,6 +304,7 @@ export function ServerFormModal({
 
 export function ImportModal({ s, open, onClose }: { s: Styles; open: boolean; onClose(): void }) {
   s = s.modal; // dialogs keep the Paseo theme
+  const t = useT();
   const scan = useRpc(sshConfigScanRpc);
   const doImport = useRpc(sshConfigImportRpc);
   const refresh = useRefreshServers();
@@ -314,19 +314,19 @@ export function ImportModal({ s, open, onClose }: { s: Styles; open: boolean; on
   const mutation = useMutation({
     mutationFn: () => doImport({ aliases: Object.keys(selected).filter((k) => selected[k]) }),
     onSuccess: (res) => {
-      toast.show(`${res.imported} session(s) importée(s)`, { variant: "success" });
+      toast.show(t("sessions.form.imported", { count: res.imported }), { variant: "success" });
       refresh();
       onClose();
     },
   });
   const candidates = query.data?.candidates ?? [];
   return (
-    <Modal title="Importer depuis ~/.ssh/config" open={open} onOpenChange={(o) => !o && onClose()}>
+    <Modal title={t("sessions.form.importTitle")} open={open} onOpenChange={(o) => !o && onClose()}>
       <Modal.Content>
-        {query.isLoading ? <Text style={s.muted}>Lecture...</Text> : null}
+        {query.isLoading ? <Text style={s.muted}>{t("sessions.form.reading")}</Text> : null}
         {query.error ? <ErrorBox s={s} message={errorMessage(query.error)} /> : null}
         {!query.isLoading && candidates.length === 0 ? (
-          <Text style={s.muted}>Aucun hôte trouvé dans ~/.ssh/config sur l'hôte Paseo.</Text>
+          <Text style={s.muted}>{t("sessions.form.noHostsFound")}</Text>
         ) : null}
         {candidates.map((c) => (
           <View key={c.alias} style={[s.row, { gap: 8, opacity: c.alreadyImported ? 0.5 : 1 }]}>
@@ -338,20 +338,20 @@ export function ImportModal({ s, open, onClose }: { s: Styles; open: boolean; on
             <View style={{ flex: 1 }}>
               <Text style={s.text}>{c.alias}</Text>
               <Text style={s.small}>
-                {[c.user ? `${c.user}@` : "", c.hostName ?? c.alias, c.port ? `:${c.port}` : "", c.jumpHost ? `  via ${c.jumpHost}` : ""].join("")}
-                {c.alreadyImported ? "  (déjà importé)" : ""}
+                {[c.user ? `${c.user}@` : "", c.hostName ?? c.alias, c.port ? `:${c.port}` : "", c.jumpHost ? `  ${t("sessions.via", { host: c.jumpHost })}` : ""].join("")}
+                {c.alreadyImported ? `  ${t("sessions.form.alreadyImported")}` : ""}
               </Text>
             </View>
           </View>
         ))}
         {mutation.error ? <ErrorBox s={s} message={errorMessage(mutation.error)} /> : null}
         <View style={[s.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Btn s={s} label="Annuler" onPress={onClose} />
+          <Btn s={s} label={t("common.cancel")} onPress={onClose} />
           <Btn
             s={s}
             primary
             icon="Download"
-            label="Importer"
+            label={t("sessions.form.import")}
             disabled={!Object.values(selected).some(Boolean)}
             busy={mutation.isPending}
             onPress={() => mutation.mutate()}

@@ -60,6 +60,8 @@ no data leaves it.
 - **Paseo theme by default** — follows Paseo's light or dark theme; a MobaXterm look is one setting away.
 - **Auto-hide side panel** — more room for terminals; hover the left edge to bring sessions and Sftp back.
 - **Resizable side panel**, double-click everywhere, right-click menus like MobaXterm.
+- **English, French and Korean** — the interface follows the Paseo app language; other languages fall back
+  to English.
 
 ### Mobile
 - Bottom tab bar, large touch targets, key row (Esc, Tab, Ctrl, Alt, arrows, ^C, paste, search, zoom),
@@ -118,21 +120,22 @@ paseo plugin remove ssh-manager
 
 ## 🎛️ Usage
 
-Settings live in **Settings → Plugins → SSH Manager** (the interface is in French):
+Settings live in **Settings → Plugins → SSH Manager** (labels follow the Paseo app language; English shown
+here):
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| Thème (appearance) | Paseo | Follow the Paseo theme (light or dark), or MobaXterm's dark look. |
-| Masquer la barre latérale | Off | Hide the sessions / Sftp panel; it slides back in when the mouse reaches the left edge. |
-| Taille de police | 13 | Also Ctrl + wheel, Ctrl + / Ctrl −. |
-| Copier à la sélection | On | Selecting text in a terminal copies it. |
-| Clic droit pour coller | On | Right click pastes instead of opening the menu. |
-| Confirmer la fermeture | On | Ask before closing a terminal tab. |
+| Theme | Paseo | Follow the Paseo theme (light or dark), or MobaXterm's dark look. |
+| Hide the sidebar | Off | Hide the sessions / Sftp panel; it slides back in when the mouse reaches the left edge. |
+| Font size | 13 | Also Ctrl + wheel, Ctrl + / Ctrl −. |
+| Copy on select | On | Selecting text in a terminal copies it. |
+| Right-click to paste | On | Right click pastes instead of opening the menu. |
+| Confirm before closing a session | On | Ask before closing a terminal tab. |
 | Remote monitoring | On | Show the monitoring status bar under the terminal. |
-| Rafraîchissement | 5 s | Seconds between two monitoring refreshes. |
+| Refresh interval | 5 s | Seconds between two monitoring refreshes. |
 
 "Follow terminal folder" is a checkbox at the bottom of the Sftp panel, as in MobaXterm. The side panel can also
-be hidden straight from the toolbar (**Masquer barre** / **Barre fixe**).
+be hidden straight from the toolbar (**Hide sidebar** / **Pin sidebar**).
 
 **Handy shortcuts**
 

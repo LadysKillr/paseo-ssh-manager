@@ -3,6 +3,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { serversListRpc, serversStatusRpc, terminalCommandRpc, type Server, type ServerStatus } from "../shared/rpc";
+import { tr } from "./i18n";
 
 export const SERVERS_KEY = ["ssh-manager", "servers"];
 export const STATUS_KEY = ["ssh-manager", "status"];
@@ -39,10 +40,11 @@ export function useRefreshServers() {
 export function groupServers(servers: readonly Server[], filter: string): { group: string; servers: Server[] }[] {
   const needle = filter.trim().toLowerCase();
   const groups = new Map<string, Server[]>();
+  const fallbackGroup = tr("app.defaultGroup");
   for (const s of servers) {
     const hay = `${s.name} ${s.host} ${s.user ?? ""} ${s.group ?? ""}`.toLowerCase();
     if (needle && !hay.includes(needle)) continue;
-    const g = s.group || "Serveurs";
+    const g = s.group || fallbackGroup;
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g)!.push(s);
   }

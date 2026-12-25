@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { askpassScript, controlDir, type StoredServer } from "./store";
+import { IS_WINDOWS, askpassScript, controlDir, windowsEnvLaunch, type StoredServer } from "./store";
+import { st } from "./i18n";
 
 export function q(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
@@ -18,8 +19,12 @@ export function expandHome(path: string): string {
 let sshBinary: string | null = null;
 export function sshPath(): string {
   if (sshBinary) return sshBinary;
-  const found = spawnSync("sh", ["-c", "command -v ssh"], { encoding: "utf8" });
-  sshBinary = found.status === 0 && found.stdout.trim() ? found.stdout.trim() : "ssh";
+  const found = IS_WINDOWS
+    ? spawnSync("where.exe", ["ssh"], { encoding: "utf8", windowsHide: true })
+    : spawnSync("sh", ["-c", "command -v ssh"], { encoding: "utf8" });
+  // `where` lists every match: the first one is what the shell would run.
+  const first = found.status === 0 ? (found.stdout ?? "").split(/\r?\n/)[0]?.trim() : "";
+  sshBinary = first || "ssh";
   return sshBinary;
 }
 
@@ -36,12 +41,16 @@ export type SshMode = "terminal" | "batch";
 
 /** ssh options (everything before the destination). */
 export function sshOptions(server: StoredServer, mode: SshMode): string[] {
-  const args = [
-    "-o", `ControlPath=${controlDir()}/%C`,
-    "-o", "ControlMaster=auto",
-    "-o", "ControlPersist=600",
-    "-o", "ServerAliveInterval=30",
-  ];
+  // OpenSSH for Windows cannot share connections ("getsockname failed: Not a socket"):
+  // there, every command opens its own connection.
+  const args = IS_WINDOWS
+    ? ["-o", "ServerAliveInterval=30"]
+    : [
+        "-o", `ControlPath=${controlDir()}/%C`,
+        "-o", "ControlMaster=auto",
+        "-o", "ControlPersist=600",
+        "-o", "ServerAliveInterval=30",
+      ];
   if (server.port) args.push("-p", String(server.port));
   if (server.user) args.push("-l", server.user);
   if (server.identityFile) args.push("-i", expandHome(server.identityFile));
@@ -73,7 +82,8 @@ export const TERM_TAG_VAR = "LC_PASEO_TERM";
 
 export function terminalLaunch(server: StoredServer, startDir?: string, tag?: string): TerminalLaunch {
   const args = sshOptions(server, "terminal");
-  if (tag) args.unshift("-o", `SendEnv=${TERM_TAG_VAR}`);
+  // Windows has no `env` command: the tag is set by ssh itself (SetEnv, OpenSSH 7.8+).
+  if (tag) args.unshift("-o", IS_WINDOWS ? `SetEnv=${TERM_TAG_VAR}=${tag}` : `SendEnv=${TERM_TAG_VAR}`);
   const dir = startDir || server.startDir;
   const command = startDir ? undefined : server.startCommand;
   if (dir || command) args.push("-t");
@@ -87,6 +97,12 @@ export function terminalLaunch(server: StoredServer, startDir?: string, tag?: st
     args.push(parts.join("; "));
   }
   const askpass = askpassScript(server);
+  if (IS_WINDOWS) {
+    // The askpass variables go through the Node launcher. Without it (Electron daemon), ssh
+    // asks for the password in the terminal.
+    const launch = askpass ? windowsEnvLaunch(sshPath(), args, { SSH_ASKPASS: askpass, SSH_ASKPASS_REQUIRE: "force" }) : null;
+    return launch ?? { command: sshPath(), args };
+  }
   const env: string[] = [];
   if (tag) env.push(`${TERM_TAG_VAR}=${tag}`);
   if (askpass) env.push(`SSH_ASKPASS=${askpass}`, "SSH_ASKPASS_REQUIRE=force", `DISPLAY=${process.env.DISPLAY || ":0"}`);
@@ -146,7 +162,7 @@ export function parseQuick(input: string): StoredServer {
     host = hostPort[1]!;
     port = Number(hostPort[2]);
   }
-  if (!host || /\s/.test(host)) throw new Error("Format attendu : user@hote[:port]");
+  if (!host || /\s/.test(host)) throw new Error(st("quickFormat"));
   return { id: "quick", name: user ? `${user}@${host}` : host, host, user, port };
 }
 
@@ -194,7 +210,7 @@ export function runRemote(server: StoredServer, remoteCommand: string, options: 
     child.on("close", (code) => {
       clearTimeout(timer);
       if (overflow) {
-        reject(new Error("Sortie trop volumineuse"));
+        reject(new Error(st("outputTooLarge")));
         return;
       }
       resolve({ code, stdout: Buffer.concat(chunks), stderr });
@@ -212,12 +228,10 @@ export function sshError(result: RunResult, fallback: string): Error {
   const stderr = result.stderr.trim();
   if (result.code === 255) {
     if (/Permission denied/i.test(stderr)) {
-      return new Error(
-        "Authentification refusée. Ouvrez d'abord un terminal SSH sur ce serveur (la connexion est ensuite partagée), ou enregistrez une clé / un mot de passe.",
-      );
+      return new Error(st(IS_WINDOWS ? "authRefusedWindows" : "authRefused"));
     }
     if (/timed out|Connection refused|Could not resolve|No route/i.test(stderr)) {
-      return new Error(`Serveur injoignable : ${stderr.split("\n").pop()}`);
+      return new Error(st("serverUnreachable", { detail: stderr.split("\n").pop() ?? "" }));
     }
   }
   const last = stderr.split("\n").filter(Boolean).slice(-3).join(" / ");
@@ -293,18 +307,20 @@ function tcpPing(host: string, port: number, timeoutMs: number): Promise<number>
       if (err) reject(err);
       else resolve(Date.now() - start);
     };
-    socket.setTimeout(timeoutMs, () => done(new Error("délai dépassé")));
+    socket.setTimeout(timeoutMs, () => done(new Error(st("timedOut"))));
     socket.once("connect", () => done());
     socket.once("error", (e) => done(e));
   });
 }
 
 export async function isMasterRunning(server: StoredServer): Promise<boolean> {
+  if (IS_WINDOWS) return false; // no shared connection on Windows
   const opts = sshOptions(server, "terminal");
   return (await runQuick([...opts, "-O", "check", "--", server.host])).code === 0;
 }
 
 export async function closeMaster(server: StoredServer): Promise<void> {
+  if (IS_WINDOWS) return;
   const opts = sshOptions(server, "terminal");
   await runQuick([...opts, "-O", "exit", "--", server.host]);
 }

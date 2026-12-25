@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expandHome } from "./ssh";
 import type { StoredServer } from "./store";
+import { st } from "./i18n";
 
 /**
  * MobaXterm stores sessions in MobaXterm.ini ([Bookmarks], [Bookmarks_1]...) and in exported
@@ -58,12 +59,12 @@ function convertKey(raw: string): { path?: string; warning?: string } {
   const value = raw.trim();
   if (!value || !/[\\/]/.test(value)) return {};
   if (/\.ppk$/i.test(value)) {
-    return { warning: `Clé PuTTY non reprise (${value}) : importez le fichier .ppk dans l'onglet Clés, il sera converti puis associable à la session.` };
+    return { warning: st("mobaPpkSkipped", { path: value }) };
   }
   let path = value.replace(/_ProfileDir_/g, "~").replace(/_CurrentDrive_:/g, "");
   if (path.startsWith("~")) return { path: path.replace(/\\/g, "/") };
   if (/^[A-Za-z]:[\\/]/.test(path) || path.includes("\\")) {
-    return { warning: `Clé Windows non reprise (${value}) : importez-la dans l'onglet Clés puis associez-la à la session.` };
+    return { warning: st("mobaWindowsKeySkipped", { path: value }) };
   }
   return { path: expandHome(path) };
 }
@@ -104,7 +105,7 @@ export function parseMoba(buffer: Buffer, existing: StoredServer[]) {
     const fields = m[2]!.split("#")[0]!.split("%");
     const type = fields[0] ?? "";
     if (type !== "0" && type !== "7") {
-      const label = TYPES[type] ?? `type ${type}`;
+      const label = TYPES[type] ?? st("mobaUnknownType", { type });
       skipped[label] = (skipped[label] ?? 0) + 1;
       continue;
     }
@@ -142,8 +143,8 @@ export function readMobaSource(input: { base64?: string; path?: string; text?: s
   if (input.text) return Buffer.from(input.text, "utf8");
   if (input.path) {
     const path = expandHome(input.path.trim());
-    if (!existsSync(path)) throw new Error(`Fichier introuvable sur l'hôte Paseo : ${path}`);
+    if (!existsSync(path)) throw new Error(st("fileNotFoundOnHost", { path }));
     return readFileSync(path);
   }
-  throw new Error("Aucun fichier fourni");
+  throw new Error(st("noFileProvided"));
 }

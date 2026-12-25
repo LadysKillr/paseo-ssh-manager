@@ -81,9 +81,13 @@ import {
   toPublic,
   touchServer,
 } from "./server/store";
+import { i18nSetLocaleRpc } from "./shared/i18n";
+import { setServerLocale } from "./server/i18n";
 
 export default function contribute(server: PluginServerContext) {
   server.registerSettings(prefsSettings);
+
+  server.handle(i18nSetLocaleRpc, ({ locale }) => ({ locale: setServerLocale(locale) }));
 
   server.handle(serversListRpc, () => ({ servers: readServers().map(toPublic), dataDir: dataDir() }));
   server.handle(serversSaveRpc, (input) => ({ server: toPublic(saveServer(input)) }));
