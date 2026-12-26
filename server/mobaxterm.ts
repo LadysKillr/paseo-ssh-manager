@@ -58,12 +58,12 @@ function convertKey(raw: string): { path?: string; warning?: string } {
   const value = raw.trim();
   if (!value || !/[\\/]/.test(value)) return {};
   if (/\.ppk$/i.test(value)) {
-    return { warning: `Clé PuTTY non reprise (${value}) : importez le fichier .ppk dans l'onglet Clés, il sera converti puis associable à la session.` };
+    return { warning: `PuTTY key not carried over (${value}): import the .ppk file in the Keys tab, it will be converted and can then be linked to the session.` };
   }
   let path = value.replace(/_ProfileDir_/g, "~").replace(/_CurrentDrive_:/g, "");
   if (path.startsWith("~")) return { path: path.replace(/\\/g, "/") };
   if (/^[A-Za-z]:[\\/]/.test(path) || path.includes("\\")) {
-    return { warning: `Clé Windows non reprise (${value}) : importez-la dans l'onglet Clés puis associez-la à la session.` };
+    return { warning: `Windows key not carried over (${value}): import it in the Keys tab, then link it to the session.` };
   }
   return { path: expandHome(path) };
 }
@@ -142,8 +142,8 @@ export function readMobaSource(input: { base64?: string; path?: string; text?: s
   if (input.text) return Buffer.from(input.text, "utf8");
   if (input.path) {
     const path = expandHome(input.path.trim());
-    if (!existsSync(path)) throw new Error(`Fichier introuvable sur l'hôte Paseo : ${path}`);
+    if (!existsSync(path)) throw new Error(`File not found on the Paseo host: ${path}`);
     return readFileSync(path);
   }
-  throw new Error("Aucun fichier fourni");
+  throw new Error("No file provided");
 }

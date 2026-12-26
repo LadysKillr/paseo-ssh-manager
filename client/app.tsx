@@ -38,6 +38,7 @@ import { confirmAction, isTouchDevice, isWeb, notify, saveDownload } from "./web
 import { askConfirm, ConfirmHost } from "./confirm";
 import { useKeyboardOverlap, useRootVisibility, VisibleContext } from "./visibility";
 import { Btn, Check, Empty, ErrorBox, IconBtn } from "./widgets";
+import { tr } from "./i18n";
 
 export interface SshAppProps {
   theme: PluginTheme;
@@ -415,7 +416,7 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
     if (
       ask &&
       (prefs?.confirmClose ?? true) &&
-      !(await askConfirm("Fermer la session", `Fermer "${tab.label}" ?`, "Fermer", () => {
+      !(await askConfirm(tr("Close the session"), tr("Close \"{{label}}\"?", { label: tab.label }), tr("Close"), () => {
         if (settings.status === "ready") void settings.save({ ...settings.values, confirmClose: false }, settings.revision);
       }))
     )
@@ -443,7 +444,7 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
   const toggleLog = async (tab: TabModel) => {
     try {
       const res = await logRpc({ terminalId: tab.id, enabled: !tab.logging, label: tab.label });
-      toast.show(res.name ? `Enregistrement : ${res.name}` : "Enregistrement arrêté", { variant: "success" });
+      toast.show(res.name ? `Enregistrement : ${res.name}` : tr("Recording stopped"), { variant: "success" });
       void features.refetch();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -454,7 +455,7 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
       const { text } = await exportRpc({ terminalId: tab.id });
       if (isWeb) saveDownload(`${tab.label.replace(/[^A-Za-z0-9._-]+/g, "_")}.txt`, [new TextEncoder().encode(text)]);
       else await copyText(text);
-      toast.show(isWeb ? "Historique exporté" : "Historique copié", { variant: "success" });
+      toast.show(isWeb ? tr("History exported") : tr("History copied"), { variant: "success" });
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -485,7 +486,7 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
     current ? (
       content(current)
     ) : (
-      <Empty s={s} icon="MousePointerClick" text="Sélectionnez une session dans User sessions (ou activez un onglet de session)." />
+      <Empty s={s} icon="MousePointerClick" text={tr("Select a session in User sessions (or focus a session tab).")} />
     );
 
   /* ---------------- sidebar content ---------------- */
@@ -542,13 +543,13 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
         {followTerminal ? (
           <Text style={s.small}>
             {!activeTermServer
-              ? "Activez l'onglet d'une session pour suivre son dossier."
+              ? tr("Focus a session tab to follow its folder.")
               : followState === "proc"
-                ? "Suit le dossier du shell du terminal actif."
+                ? tr("Follows the shell folder of the active terminal.")
                 : followState === "prompt"
-                  ? "Suit le dossier affiché dans le prompt (le serveur refuse LC_*)."
+                  ? tr("Follows the folder shown in the prompt (the server rejects LC_*).")
                   : followState === "unknown"
-                    ? "Dossier du terminal introuvable (terminal ouvert avant cette version ou prompt personnalisé)."
+                    ? tr("Terminal folder not found (terminal opened before this version, or a custom prompt).")
                     : ""}
           </Text>
         ) : null}
@@ -582,11 +583,11 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
         {selection.mainView === "multiexec" ? (
           <MultiExecGrid s={s} paseo={paseo} terminals={termList} narrow={mobile} />
         ) : selection.mainView === "keys" ? (
-          <ToolPage s={s} icon="KeyRound" color={s.x.star} title="Clés SSH (MobaKeyGen)" onClose={() => showView("tabs")}>
+          <ToolPage s={s} icon="KeyRound" color={s.x.star} title={tr("SSH keys (MobaKeyGen)")} onClose={() => showView("tabs")}>
             <KeyManager s={s} servers={list} />
           </ToolPage>
         ) : selection.mainView === "logs" ? (
-          <ToolPage s={s} icon="ScrollText" color={s.x.green} title="Journaux de session" onClose={() => showView("tabs")}>
+          <ToolPage s={s} icon="ScrollText" color={s.x.green} title={tr("Session logs")} onClose={() => showView("tabs")}>
             <Logs s={s} />
           </ToolPage>
         ) : selection.mainView === "tunnels" ? (
@@ -640,14 +641,14 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
             {touch ? null : (
             <View style={[s.row, { position: "absolute", top: 4, right: 8, gap: 2, opacity: 0.85 }]}>
               {current ? (
-                <IconBtn s={s} icon="FolderTree" label="Fichiers de cette session (Sftp)" color={s.x.orange} size={14} onPress={() => setTab("files")} />
+                <IconBtn s={s} icon="FolderTree" label={tr("Files of this session (SFTP)")} color={s.x.orange} size={14} onPress={() => setTab("files")} />
               ) : null}
-              <IconBtn s={s} icon="Search" label="Rechercher dans le terminal (Ctrl+Shift+F)" size={14} onPress={() => setSearchRequest((n) => n + 1)} />
+              <IconBtn s={s} icon="Search" label={tr("Search in the terminal (Ctrl+Shift+F)")} size={14} onPress={() => setSearchRequest((n) => n + 1)} />
               {openWorkspace && targetWorkspace ? (
                 <IconBtn
                   s={s}
                   icon="ExternalLink"
-                  label="Ouvrir dans un terminal Paseo complet (couleurs, souris)"
+                  label={tr("Open in a full Paseo terminal (colors, mouse)")}
                   size={14}
                   onPress={() => openWorkspace(targetWorkspace)}
                 />
@@ -694,16 +695,16 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
   const toolbar = (
     <View style={[s.row, { gap: 2, paddingHorizontal: 6, paddingVertical: 3, backgroundColor: s.x.toolbar, borderBottomWidth: 1, borderBottomColor: s.c.border, flexWrap: "wrap" }]}>
       <ToolButton s={s} icon="MonitorCog" label="Session" color={s.x.ssh} onPress={() => dialogStore.set({ kind: "new" })} />
-      <ToolButton s={s} icon="FileDown" label="Importer" color={s.x.orange} onPress={() => dialogStore.set({ kind: "import-moba" })} />
+      <ToolButton s={s} icon="FileDown" label={tr("Import")} color={s.x.orange} onPress={() => dialogStore.set({ kind: "import-moba" })} />
       <View style={{ width: 1, height: 36, backgroundColor: s.c.border, marginHorizontal: 4 }} />
-      <ToolButton s={s} icon="KeyRound" label="Clés" color={s.x.star} active={selection.mainView === "keys"} onPress={() => showView("keys")} />
+      <ToolButton s={s} icon="KeyRound" label={tr("Keys")} color={s.x.star} active={selection.mainView === "keys"} onPress={() => showView("keys")} />
       <ToolButton s={s} icon="Activity" label="Monitoring" color={s.x.green} active={selection.mainView === "monitor"} onPress={() => showView("monitor")} />
       <ToolButton s={s} icon="Layers" label="MultiExec" color={s.x.blue} active={selection.mainView === "multiexec"} onPress={() => showView("multiexec")} />
       <ToolButton s={s} icon="Columns2" label="Split" color={s.x.ssh} active={selection.mainView === "split"} onPress={() => setSplitPicker(true)} />
       <ToolButton s={s} icon="Cable" label="Tunnels" color={s.x.orange} active={selection.mainView === "tunnels"} onPress={() => showView("tunnels")} />
       <ToolButton s={s} icon="ScrollText" label="Journaux" color={s.x.green} active={selection.mainView === "logs"} onPress={() => showView("logs")} />
       <View style={{ flex: 1 }} />
-      {wide ? <ToolButton s={s} icon={autoHide ? "PanelLeftOpen" : "PanelLeftClose"} label={autoHide ? "Barre fixe" : "Masquer barre"} color={s.c.foregroundMuted} active={autoHide} onPress={toggleAutoHide} /> : null}
+      {wide ? <ToolButton s={s} icon={autoHide ? "PanelLeftOpen" : "PanelLeftClose"} label={autoHide ? "Barre fixe" : tr("Hide bar")} color={s.c.foregroundMuted} active={autoHide} onPress={toggleAutoHide} /> : null}
       {page ? <ToolButton s={s} icon="Settings" label="Workspace" color={s.c.foregroundMuted} onPress={() => setPickWorkspace(true)} /> : null}
     </View>
   );
@@ -745,7 +746,7 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
             if (v && sideTab !== "sessions") selectionStore.set((p) => ({ ...p, tab: "sessions", mainView: "tabs" }));
           }}
           onSubmitEditing={quickConnect}
-          placeholder="Rechercher ou user@hôte"
+          placeholder={tr("Search or user@host")}
           placeholderTextColor={s.c.foregroundMuted}
           autoCapitalize="none"
           autoCorrect={false}
@@ -799,9 +800,9 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
   );
 
   const tools: { icon: string; label: string; color: string; run(): void }[] = [
-    { icon: "MonitorCog", label: "Nouvelle session", color: s.modal.x.ssh, run: () => dialogStore.set({ kind: "new" }) },
-    { icon: "FileDown", label: "Importer", color: s.modal.x.orange, run: () => dialogStore.set({ kind: "import-moba" }) },
-    { icon: "KeyRound", label: "Clés SSH", color: s.modal.x.star, run: () => showView("keys") },
+    { icon: "MonitorCog", label: tr("New session"), color: s.modal.x.ssh, run: () => dialogStore.set({ kind: "new" }) },
+    { icon: "FileDown", label: tr("Import"), color: s.modal.x.orange, run: () => dialogStore.set({ kind: "import-moba" }) },
+    { icon: "KeyRound", label: tr("SSH keys"), color: s.modal.x.star, run: () => showView("keys") },
     { icon: "Layers", label: "MultiExec", color: s.modal.x.blue, run: () => showView("multiexec") },
     { icon: "Cable", label: "Tunnels", color: s.modal.x.orange, run: () => showView("tunnels") },
     { icon: "ScrollText", label: "Journaux", color: s.modal.x.green, run: () => showView("logs") },
@@ -910,7 +911,7 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
           {/* Drag to resize the left panel (double-click: default width). */}
           {autoHide ? null : (<View
             {...splitter.panHandlers}
-            accessibilityLabel="Redimensionner la barre latérale"
+            accessibilityLabel={tr("Resize the sidebar")}
             {...webProps({ onMouseDown: () => splitterPress.current("splitter", () => undefined, () => saveSideRef.current(360)) })}
             style={[
               {
@@ -941,35 +942,35 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
           <Modal.Content>
             {(
               [
-                tm.dead && tm.serverId ? { icon: "RotateCcw", label: "Relancer la session", color: s.modal.x.green, fn: () => restartTab(tm) } : null,
-                tm.serverId ? { icon: "CopyPlus", label: "Dupliquer la session (nouvel onglet)", color: s.modal.x.ssh, fn: () => void openTerminal({ id: tm.serverId }) } : null,
+                tm.dead && tm.serverId ? { icon: "RotateCcw", label: tr("Restart the session"), color: s.modal.x.green, fn: () => restartTab(tm) } : null,
+                tm.serverId ? { icon: "CopyPlus", label: tr("Duplicate the session (new tab)"), color: s.modal.x.ssh, fn: () => void openTerminal({ id: tm.serverId }) } : null,
                 !tm.dead
-                  ? { icon: "CircleDot", label: tm.logging ? "Arrêter l'enregistrement (journal)" : "Enregistrer la session dans un journal", color: s.modal.x.red, fn: () => void toggleLog(tm) }
+                  ? { icon: "CircleDot", label: tm.logging ? tr("Stop recording (log)") : tr("Record the session in a log"), color: s.modal.x.red, fn: () => void toggleLog(tm) }
                   : null,
-                !tm.dead ? { icon: "Bell", label: tm.watching ? "Modifier les alertes" : "Alertes (mot-clé, fin de commande...)", fn: () => setAlertEdit(tm) } : null,
+                !tm.dead ? { icon: "Bell", label: tm.watching ? tr("Edit the alerts") : tr("Alerts (keyword, command end...)"), fn: () => setAlertEdit(tm) } : null,
                 !tm.dead ? { icon: "FileDown", label: "Exporter l'historique (.txt)", fn: () => void exportHistory(tm) } : null,
-                !tm.dead ? { icon: "TextCursorInput", label: "Renommer l'onglet", fn: () => setRenaming({ tab: tm, value: tm.label }) } : null,
+                !tm.dead ? { icon: "TextCursorInput", label: tr("Rename the tab"), fn: () => setRenaming({ tab: tm, value: tm.label }) } : null,
                 tm.serverId
                   ? {
                       icon: "FolderTree",
-                      label: "Explorer les fichiers (Sftp)",
+                      label: tr("Browse files (SFTP)"),
                       color: s.modal.x.orange,
                       fn: () => selectionStore.set((p) => ({ ...p, serverId: tm.serverId ?? p.serverId, tab: "files" })),
                     }
                   : null,
                 !tm.dead && openWorkspace && targetWorkspace
-                  ? { icon: "ExternalLink", label: "Ouvrir dans un terminal Paseo", fn: () => openWorkspace(targetWorkspace) }
+                  ? { icon: "ExternalLink", label: tr("Open in a Paseo terminal"), fn: () => openWorkspace(targetWorkspace) }
                   : null,
-                { icon: "X", label: "Fermer l'onglet", color: s.modal.x.red, fn: () => void closeTab(tm) },
+                { icon: "X", label: tr("Close the tab"), color: s.modal.x.red, fn: () => void closeTab(tm) },
                 tabs.length > 1
                   ? {
                       icon: "ListX",
-                      label: "Fermer les autres onglets",
+                      label: tr("Close the other tabs"),
                       color: s.modal.x.red,
                       fn: () =>
                         void (async () => {
                           const others = tabs.filter((t) => t.id !== tm.id);
-                          if (!(await confirmAction("Fermer les autres onglets", `Fermer ${others.length} onglet(s) ?`, "Fermer"))) return;
+                          if (!(await confirmAction(tr("Close the other tabs"), tr("Close {{length}} tab(s)?", { length: others.length }), tr("Close")))) return;
                           for (const t of others) await closeTab(t, false);
                         })(),
                     }
@@ -994,7 +995,7 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
         </Modal>
       ))(tabMenuL.shown) : null}
       {renameL.shown ? (
-        <Modal title="Renommer l'onglet" open={renameL.open} onOpenChange={(o) => !o && setRenaming(null)}>
+        <Modal title={tr("Rename the tab")} open={renameL.open} onOpenChange={(o) => !o && setRenaming(null)}>
           <Modal.Content>
             <TextInput
               value={renameL.shown.value}
@@ -1007,11 +1008,11 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
               style={s.modal.input}
             />
             <View style={[s.modal.row, { gap: 8, justifyContent: "flex-end" }]}>
-              <Btn s={s.modal} label="Annuler" onPress={() => setRenaming(null)} />
+              <Btn s={s.modal} label={tr("Cancel")} onPress={() => setRenaming(null)} />
               <Btn
                 s={s.modal}
                 primary
-                label="Renommer"
+                label={tr("Rename")}
                 disabled={!renameL.shown.value.trim()}
                 onPress={() => {
                   if (renaming) void renameTab(renaming.tab, renaming.value.trim());
@@ -1023,13 +1024,13 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
         </Modal>
       ) : null}
       {splitPickerL.shown ? (
-        <Modal title="Split : plusieurs terminaux côte à côte" open={splitPickerL.open} onOpenChange={(o) => !o && setSplitPicker(false)}>
+        <Modal title={tr("Split: several terminals side by side")} open={splitPickerL.open} onOpenChange={(o) => !o && setSplitPicker(false)}>
           <Modal.Content>
-            <Text style={s.modal.muted}>Chaque terminal reste indépendant (cliquez dans un panneau pour y taper). Pour taper dans tous à la fois, utilisez MultiExec.</Text>
+            <Text style={s.modal.muted}>{tr("Each terminal stays independent (click a pane to type in it). To type in all of them at once, use MultiExec.")}</Text>
             {(
               [
-                { layout: "2v" as const, icon: "Columns2", label: "2 terminaux côte à côte" },
-                { layout: "2h" as const, icon: "Rows2", label: "2 terminaux l'un sous l'autre" },
+                { layout: "2v" as const, icon: "Columns2", label: tr("2 terminals side by side") },
+                { layout: "2h" as const, icon: "Rows2", label: tr("2 terminals stacked") },
                 { layout: "4" as const, icon: "Grid2x2", label: "4 terminaux (2 x 2)" },
               ]
             ).map((o) => (
@@ -1049,7 +1050,7 @@ export function SshApp({ theme, paseo, workspaceId, localDir, openWorkspace, pag
               <Btn
                 s={s.modal}
                 icon="X"
-                label="Quitter le split"
+                label={tr("Leave the split")}
                 onPress={() => {
                   setSplitPicker(false);
                   showView("tabs");

@@ -11,6 +11,7 @@ import { dialogStore } from "./dialog-store";
 import { lastScreens, ScreenLines } from "./terminal-view";
 import { errorMessage, isHovered, MONO, MONO_SURFACE, webProps, type AppTab, type Styles } from "./util";
 import { Btn, ErrorBox, IconBtn } from "./widgets";
+import { tr } from "./i18n";
 
 type SideTab = AppTab;
 
@@ -22,7 +23,7 @@ export function ToolPage({ s, icon, color, title, onClose, children }: { s: Styl
         <Text style={[s.text, { fontWeight: "600", flex: 1 }]} numberOfLines={1}>
           {title}
         </Text>
-        <IconBtn s={s} icon="X" label="Fermer et revenir aux sessions" onPress={onClose} />
+        <IconBtn s={s} icon="X" label={tr("Close and return to the sessions")} onPress={onClose} />
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ alignItems: "stretch" }}>
         {children}

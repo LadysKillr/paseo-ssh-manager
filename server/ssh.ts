@@ -213,11 +213,11 @@ export function sshError(result: RunResult, fallback: string): Error {
   if (result.code === 255) {
     if (/Permission denied/i.test(stderr)) {
       return new Error(
-        "Authentification refusée. Ouvrez d'abord un terminal SSH sur ce serveur (la connexion est ensuite partagée), ou enregistrez une clé / un mot de passe.",
+        "Authentication refused. Open an SSH terminal on this server first (the connection is then shared), or save a key / password.",
       );
     }
     if (/timed out|Connection refused|Could not resolve|No route/i.test(stderr)) {
-      return new Error(`Serveur injoignable : ${stderr.split("\n").pop()}`);
+      return new Error(`Server unreachable: ${stderr.split("\n").pop()}`);
     }
   }
   const last = stderr.split("\n").filter(Boolean).slice(-3).join(" / ");
@@ -293,7 +293,7 @@ function tcpPing(host: string, port: number, timeoutMs: number): Promise<number>
       if (err) reject(err);
       else resolve(Date.now() - start);
     };
-    socket.setTimeout(timeoutMs, () => done(new Error("délai dépassé")));
+    socket.setTimeout(timeoutMs, () => done(new Error("timed out")));
     socket.once("connect", () => done());
     socket.once("error", (e) => done(e));
   });

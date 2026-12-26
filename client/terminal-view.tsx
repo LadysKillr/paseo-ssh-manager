@@ -9,6 +9,7 @@ import { keyToData, type KeyEventLike } from "./keys";
 import { useVisible } from "./visibility";
 import { errorMessage, MONO, MONO_SURFACE, webProps, type Styles } from "./util";
 import { hasTextSelection, readClipboard, selectionText } from "./web";
+import { tr } from "./i18n";
 
 export const TERM_FONT = 13;
 export const TERM_LINE = 17;
@@ -88,7 +89,7 @@ function MobileKeys({
   const arrow = (c: string) => (appCursor ? `\x1bO${c}` : `\x1b[${c}`);
   const keys: { label: string; icon?: string; active?: boolean; press(): void }[] = [
     { label: "", icon: keyboardOpen ? "KeyboardOff" : "Keyboard", active: keyboardOpen, press: onToggleKeyboard },
-    { label: "Échap", press: () => onKey("\x1b") },
+    { label: tr("Esc"), press: () => onKey("\x1b") },
     { label: "Tab", press: () => onKey("\t") },
     { label: "Ctrl", active: ctrl, press: onToggleCtrl },
     { label: "Alt", active: alt, press: onToggleAlt },
@@ -518,7 +519,7 @@ export function TerminalView({
 
   const pasteClipboard = async () => {
     const text = await readClipboard();
-    if (text === null) toast.show("Le navigateur bloque la lecture du presse-papiers : utilisez Ctrl+V.", { variant: "warning" });
+    if (text === null) toast.show(tr("The browser blocks clipboard reads: use Ctrl+V."), { variant: "warning" });
     else paste(text);
     input.current?.focus();
   };
@@ -742,7 +743,7 @@ export function TerminalView({
             ref={searchInput}
             value={query}
             onChangeText={setQuery}
-            placeholder="Rechercher..."
+            placeholder={tr("Search...")}
             placeholderTextColor={s.c.foregroundMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -840,7 +841,7 @@ export function TerminalView({
           autoCapitalize="none"
           autoCorrect={false}
           spellCheck={false}
-          accessibilityLabel="Saisie du terminal"
+          accessibilityLabel={tr("Terminal input")}
           style={
             Platform.OS === "web"
               ? { position: "absolute", left: 0, bottom: 0, width: 1, height: 1, opacity: 0 }
@@ -913,9 +914,9 @@ export function TerminalView({
         autoCorrect={false}
         autoComplete="off"
         spellCheck={false}
-        placeholder="Toucher ici pour taper"
+        placeholder={tr("Tap here to type")}
         placeholderTextColor={s.c.foregroundMuted}
-        accessibilityLabel="Saisie du terminal"
+        accessibilityLabel={tr("Terminal input")}
         // Invisible: it only receives the keyboard (a tap on the terminal or the keyboard key focuses it).
         // fontSize 16 keeps iOS from zooming the page when it gets the focus.
         style={{ position: "absolute", left: 0, bottom: 0, width: 2, height: 2, opacity: 0, fontSize: 16, color: "transparent" }}

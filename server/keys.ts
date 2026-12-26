@@ -182,14 +182,14 @@ export function listKeys(): KeyInfo[] {
 export function resolveKey(id: string): { path: string; source: KeyInfo["source"] } {
   if (id.startsWith("ssh:")) {
     const file = id.slice(4);
-    if (!ID_RE.test(file)) throw new Error("Clé invalide");
+    if (!ID_RE.test(file)) throw new Error("Invalid key");
     const path = join(homedir(), ".ssh", file);
-    if (!existsSync(path)) throw new Error("Clé introuvable");
+    if (!existsSync(path)) throw new Error("Key not found");
     return { path, source: "ssh-dir" };
   }
-  if (!ID_RE.test(id)) throw new Error("Clé invalide");
+  if (!ID_RE.test(id)) throw new Error("Invalid key");
   const path = join(keysDir(), id);
-  if (!existsSync(path)) throw new Error("Clé introuvable");
+  if (!existsSync(path)) throw new Error("Key not found");
   return { path, source: "plugin" };
 }
 
@@ -207,9 +207,9 @@ async function derivePublic(path: string, passphrase: string | null): Promise<st
   const res = await withAskpass(passphrase ?? "", (env) => run("ssh-keygen", ["-y", "-f", path], env));
   if (res.code !== 0) {
     if (/incorrect passphrase|bad passphrase/i.test(res.err)) {
-      throw new Error(passphrase ? "Phrase de passe incorrecte." : "Cette clé est protégée : saisissez sa phrase de passe.");
+      throw new Error(passphrase ? "Phrase de passe incorrecte." : "This key is protected: enter its passphrase.");
     }
-    throw new Error(`Clé privée invalide : ${res.err || "format non reconnu"}`);
+    throw new Error(`Invalid private key: ${res.err || "format non reconnu"}`);
   }
   return res.out.trim();
 }
@@ -233,14 +233,14 @@ export async function importKey(input: {
   let raw = input.privateKey ?? "";
   if (!raw && input.path) {
     const src = expandHome(input.path.trim());
-    if (!existsSync(src)) throw new Error(`Fichier introuvable sur l'hôte Paseo : ${src}`);
+    if (!existsSync(src)) throw new Error(`File not found on the Paseo host: ${src}`);
     raw = readFileSync(src, "utf8");
   }
-  if (!raw.trim()) throw new Error("Aucune clé fournie");
+  if (!raw.trim()) throw new Error("No key provided");
   let text = raw.replace(/\r\n?/g, "\n").trim() + "\n";
-  if (text.length > 64 * 1024) throw new Error("Fichier trop volumineux pour une clé privée.");
+  if (text.length > 64 * 1024) throw new Error("File too large for a private key.");
   if (/^ssh-(rsa|ed25519|dss)|^ecdsa-sha2|^sk-/.test(text)) {
-    throw new Error("Ceci est une clé PUBLIQUE. Importez le fichier de la clé privée (sans .pub).");
+    throw new Error("This is a PUBLIC key. Import the private key file (without .pub).");
   }
   const id = uniqueId(input.name);
   const path = join(keysDir(), id);
@@ -248,7 +248,7 @@ export async function importKey(input: {
   try {
     if (text.startsWith("PuTTY-User-Key-File")) {
       if (!hasPuttygen()) {
-        throw new Error("Clé PuTTY (.ppk) : installez puttygen sur l'hôte Paseo (sudo apt install putty-tools) puis réessayez.");
+        throw new Error("PuTTY key (.ppk): install puttygen on the Paseo host (sudo apt install putty-tools), then try again.");
       }
       await withAskpass(null, async () => {
         const dir = mkdtempSync(join(dataDir(), "tmp-"));
@@ -263,7 +263,7 @@ export async function importKey(input: {
             args.push("--old-passphrase", pf, "--new-passphrase", pf);
           }
           const res = await run("puttygen", args, process.env);
-          if (res.code !== 0) throw new Error(`Conversion PuTTY impossible : ${res.err || "phrase de passe ?"}`);
+          if (res.code !== 0) throw new Error(`PuTTY conversion failed: ${res.err || "phrase de passe ?"}`);
           chmodSync(path, 0o600);
         } finally {
           rmSync(dir, { recursive: true, force: true });
@@ -271,7 +271,7 @@ export async function importKey(input: {
       });
     } else {
       if (!/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text)) {
-        throw new Error("Format non reconnu : attendu une clé OpenSSH / PEM (-----BEGIN ... PRIVATE KEY-----) ou PuTTY (.ppk).");
+        throw new Error("Unrecognized format: expected an OpenSSH / PEM key (-----BEGIN ... PRIVATE KEY-----) or PuTTY (.ppk).");
       }
       writeFileSync(path, text, { mode: 0o600 });
       chmodSync(path, 0o600);
@@ -304,7 +304,7 @@ export async function generateKey(input: {
   const res = await withAskpass(input.passphrase ?? "", (env) => run("ssh-keygen", args, env));
   if (res.code !== 0 || !existsSync(path)) {
     for (const f of [path, `${path}.pub`]) rmSync(f, { force: true });
-    throw new Error(`Génération impossible : ${res.err}`);
+    throw new Error(`Generation failed: ${res.err}`);
   }
   chmodSync(path, 0o600);
   writeFileSync(`${path}.json`, JSON.stringify({ name: input.name.trim(), createdAt: Date.now(), origin: "generated" }), { mode: 0o600 });
@@ -328,7 +328,7 @@ export function deleteKey(id: string, detach: boolean) {
   const abs = expandHome(path);
   const users = readServers().filter((s) => s.identityFile && expandHome(s.identityFile) === abs);
   if (users.length && !detach) {
-    throw new Error(`Clé utilisée par : ${users.map((s) => s.name).join(", ")}.`);
+    throw new Error(`Key used by: ${users.map((s) => s.name).join(", ")}.`);
   }
   for (const s of users) saveServerPatch(s.id, { identityFile: undefined });
   storePassphrase(path, null);
@@ -350,7 +350,7 @@ export interface KeyOpResult {
 function publicLine(path: string): { line: string; blob: string } {
   const line = readFileSync(`${path}.pub`, "utf8").trim().split("\n")[0]!;
   const parts = line.split(/\s+/);
-  if (parts.length < 2) throw new Error("Clé publique illisible");
+  if (parts.length < 2) throw new Error("Unreadable public key");
   return { line, blob: parts[1]! };
 }
 
@@ -375,7 +375,7 @@ async function eachServer(serverIds: string[], fn: (s: StoredServer) => Promise<
   return Promise.all(
     serverIds.map(async (id) => {
       const s = all.find((x) => x.id === id);
-      if (!s) return { id, name: id, ok: false, message: "Session introuvable" };
+      if (!s) return { id, name: id, ok: false, message: "Session not found" };
       try {
         return { id, name: s.name, ok: true, message: await fn(s) };
       } catch (err) {
@@ -422,13 +422,13 @@ export async function publishKey(id: string, serverIds: string[], setAsIdentity:
   const { line, blob } = publicLine(path);
   return eachServer(serverIds, async (server) => {
     const res = await runScript(server, PUBLISH, [blob], { input: `${line}\n`, timeoutMs: 30_000 });
-    if (res.code !== 0) throw sshError(res, "Publication impossible");
+    if (res.code !== 0) throw sshError(res, "Publishing failed");
     const state = res.stdout.toString().trim();
     const works = await checkWithKey(server, path);
     if (setAsIdentity && works) saveServerPatch(server.id, { identityFile: path });
-    const head = state === "present" ? "Déjà présente" : "Ajoutée à ~/.ssh/authorized_keys";
-    if (works) return `${head}. Connexion par clé vérifiée${setAsIdentity ? ", clé associée à la session" : ""}.`;
-    return `${head}. Connexion par clé non vérifiée (clé protégée sans phrase mémorisée, ou serveur qui refuse les clés).`;
+    const head = state === "present" ? "Already present" : "Added to ~/.ssh/authorized_keys";
+    if (works) return `${head}. Key connection verified${setAsIdentity ? ", clé associée à la session" : ""}.`;
+    return `${head}. Key connection not verified (protected key without a remembered passphrase, or a server that rejects keys).`;
   });
 }
 
@@ -437,18 +437,18 @@ export async function revokeKey(id: string, serverIds: string[]) {
   const { blob } = publicLine(path);
   return eachServer(serverIds, async (server) => {
     if (server.identityFile && expandHome(server.identityFile) === path) {
-      throw new Error("Cette session se connecte avec cette clé : changez d'abord sa clé, sinon vous perdriez l'accès.");
+      throw new Error("This session connects with this key: change its key first, otherwise you would lose access.");
     }
     const res = await runScript(server, REVOKE, [blob], { timeoutMs: 30_000 });
-    if (res.code !== 0) throw sshError(res, "Révocation impossible");
-    return res.stdout.toString().trim() === "removed" ? "Retirée de authorized_keys" : "N'était pas présente";
+    if (res.code !== 0) throw sshError(res, "Revocation failed");
+    return res.stdout.toString().trim() === "removed" ? "Removed from authorized_keys" : "Was not present";
   });
 }
 
 export async function checkKey(id: string, serverIds: string[]) {
   const { path } = resolveKey(id);
   return eachServer(serverIds, async (server) => {
-    if (!(await checkWithKey(server, path))) throw new Error("Refusée (ou phrase de passe non mémorisée)");
-    return "Acceptée";
+    if (!(await checkWithKey(server, path))) throw new Error("Refused (or passphrase not remembered)");
+    return "Accepted";
   });
 }

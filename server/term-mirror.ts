@@ -73,7 +73,7 @@ function hostRequire(): NodeJS.Require {
       lastError = err;
     }
   }
-  throw new Error(`Modules Paseo introuvables pour l'émulation du terminal (${String(lastError)})`);
+  throw new Error(`Paseo modules not found for terminal emulation (${String(lastError)})`);
 }
 
 async function connectHost(): Promise<Host> {
@@ -88,7 +88,7 @@ async function connectHost(): Promise<Host> {
   const Terminal = xterm.Terminal ?? xterm.default?.Terminal;
   const home: string = process.env.PASEO_HOME || control.resolvePaseoHome(process.env);
   const listen: string | undefined = (await control.readDaemonInstance(home))?.listen;
-  if (!listen) throw new Error("Adresse du daemon Paseo introuvable");
+  if (!listen) throw new Error("Paseo daemon address not found");
   let url: string;
   let socketPath: string | undefined;
   if (listen.startsWith("unix://") || listen.startsWith("/")) {
@@ -252,7 +252,7 @@ async function createMirror(terminalId: string): Promise<Mirror> {
                 bump(m);
                 resolveReady();
               } else if (name === "error") {
-                m.failed = String(payload?.userMessage ?? payload?.message ?? "Terminal introuvable");
+                m.failed = String(payload?.userMessage ?? payload?.message ?? "Terminal not found");
                 bump(m);
                 resolveReady();
               }

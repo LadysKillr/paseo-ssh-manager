@@ -86,7 +86,7 @@ function launch(t: Tunnel): void {
   const r = runtime(t.id);
   const server = readServers().find((s) => s.id === t.serverId);
   if (!server) {
-    r.state = { status: "error", error: "Session introuvable", since: null };
+    r.state = { status: "error", error: "Session not found", since: null };
     return;
   }
   // First -o wins: no shared connection, fail fast when the port cannot be bound.
@@ -117,7 +117,7 @@ function launch(t: Tunnel): void {
     clearTimeout(upTimer);
     if (r.child !== child) return;
     r.child = null;
-    const message = r.stderr.trim().split("\n").filter(Boolean).slice(-2).join(" / ") || `ssh terminé (code ${code})`;
+    const message = r.stderr.trim().split("\n").filter(Boolean).slice(-2).join(" / ") || `ssh exited (code ${code})`;
     if (!r.wanted) {
       r.state = { status: "stopped", error: null, since: null };
       return;
@@ -136,7 +136,7 @@ function launch(t: Tunnel): void {
 
 export function startTunnel(id: string): TunnelState {
   const t = readTunnels().find((x) => x.id === id);
-  if (!t) throw new Error("Tunnel introuvable");
+  if (!t) throw new Error("Tunnel not found");
   const r = runtime(id);
   r.wanted = true;
   if (r.retry) clearTimeout(r.retry);

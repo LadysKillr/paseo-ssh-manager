@@ -75,10 +75,10 @@ try {
   await page.keyboard.press("Control+U");
 
   console.log("Saisie dans Paseo après usage du SSH (bug Electron / confirm natif)");
-  await page.getByLabel("Fermer l'onglet").last().click();
+  await page.getByLabel("Close the tab").last().click();
   await page.waitForTimeout(800);
-  check("confirmation dans le plugin, pas de boîte native", (await has(/^Fermer la session$/)) && nativeDialogs === 0);
-  await page.getByText("Fermer", { exact: true }).last().click();
+  check("confirmation dans le plugin, pas de boîte native", (await has(/^Close the session$/)) && nativeDialogs === 0);
+  await page.getByText("Close", { exact: true }).last().click();
   await page.waitForTimeout(1000);
   check("saisie possible dans un workspace ensuite", (await typeInComposer()) === "bonjour");
 
@@ -88,7 +88,7 @@ try {
   await page.waitForTimeout(400);
   await page.getByLabel("Sftp").first().click();
   await page.waitForTimeout(1500);
-  check("un clic rapide sélectionne la session", !(await has(/Sélectionnez une session/)));
+  check("un clic rapide sélectionne la session", !(await has(/Select a session/)));
   const pathBox = page.locator("input").nth(1);
   await pathBox.fill(src);
   await pathBox.press("Enter");
@@ -98,7 +98,7 @@ try {
   await page.getByText("seul.txt", { exact: true }).first().click();
   await page.keyboard.up("Control");
   check("multi-sélection Ctrl+clic", await has(/2 éléments sélectionnés/));
-  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 15000 }), page.getByLabel(/Télécharger la sélection/).first().click()]);
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 15000 }), page.getByLabel(/Download the selection/).first().click()]);
   await dl.saveAs(join(TMP, "dl.tar.gz"));
   check("téléchargement en .tar.gz", execSync(`tar tzf ${join(TMP, "dl.tar.gz")}`).toString().includes("dossier/a.txt"));
   const dt = await page.evaluateHandle(() => {
@@ -138,15 +138,15 @@ try {
   const tab = page.getByText(/^\d\. TEST_SSH$/).last();
   await tab.click({ button: "right" });
   await page.waitForTimeout(700);
-  await page.getByText("Enregistrer la session dans un journal").first().click();
+  await page.getByText("Record the session in a log").first().click();
   await page.waitForTimeout(1500);
-  check("journal démarré depuis le menu d'onglet", await has(/Enregistrement : /));
+  check("journal démarré depuis le menu d'onglet", await has(/recording started/));
   await tab.click({ button: "right" });
   await page.waitForTimeout(700);
-  await page.getByText(/Alertes \(mot-clé/).first().click();
+  await page.getByText(/Alerts \(keyword/).first().click();
   await page.waitForTimeout(800);
   await page.getByPlaceholder("error, failed, Build succeeded").fill("ALERTE_UI");
-  await page.getByText("Enregistrer", { exact: true }).last().click();
+  await page.getByText("Save", { exact: true }).last().click();
   await page.waitForTimeout(1000);
   await page.mouse.click(1000, 400);
   await page.keyboard.type("echo ALERTE_$((1))_UI | sed s/_1_/_/\n", { delay: 10 });
@@ -160,20 +160,20 @@ try {
   await page.mouse.click(1000, 400);
   await page.keyboard.type("exit\n", { delay: 15 });
   await page.waitForTimeout(2500);
-  check("session terminée : compte à rebours de reconnexion", await has(/Reconnexion automatique dans/));
+  check("session ended : compte à rebours de reconnexion", await has(/Auto-reconnect in/));
   await page.waitForTimeout(6000);
-  check("session relancée automatiquement", !(await has(/Session terminée/)) && (await has(/^\d\. TEST_SSH$/)));
+  check("session relancée automatiquement", !(await has(/Session ended/)) && (await has(/^\d\. TEST_SSH$/)));
 
   console.log("Confirmation de fermeture désactivable");
-  await page.getByLabel("Fermer l'onglet").last().click();
+  await page.getByLabel("Close the tab").last().click();
   await page.waitForTimeout(700);
   await page.getByText(/Ne plus demander/).first().click();
-  await page.getByText("Fermer", { exact: true }).last().click();
+  await page.getByText("Close", { exact: true }).last().click();
   await page.waitForTimeout(1200);
   await quick("TEST_SSH");
-  await page.getByLabel("Fermer l'onglet").last().click();
+  await page.getByLabel("Close the tab").last().click();
   await page.waitForTimeout(1200);
-  check("fermeture sans confirmation après « Ne plus demander »", !(await has(/^Fermer la session$/)));
+  check("fermeture sans confirmation après « Ne plus demander »", !(await has(/^Close the session$/)));
   check("saisie dans Paseo toujours possible", (await typeInComposer()) === "bonjour");
 
   console.log("Mobile (iPhone émulé)");
@@ -193,7 +193,7 @@ try {
   // A tap on the terminal opens the keyboard (the typing field itself is invisible).
   await m.touchscreen.tap(195, 420);
   await m.waitForTimeout(400);
-  check("toucher le terminal donne le focus à la saisie", await m.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Saisie du terminal"));
+  check("toucher le terminal donne le focus à la saisie", await m.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Terminal input"));
   await m.keyboard.type("echo tactile-oz", { delay: 25 });
   await m.keyboard.press("Backspace");
   await m.keyboard.type("k");

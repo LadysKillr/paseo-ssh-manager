@@ -39,6 +39,7 @@ import {
 import { base64ToBytes, bytesToBase64, confirmAction, isWeb, pickFiles, saveDownload, type PickedFile } from "./web";
 import { useServers } from "./data";
 import { Btn, Empty, ErrorBox, IconBtn } from "./widgets";
+import { tr } from "./i18n";
 
 /* ------------------------------------------------------------------ */
 /* Prompt                                                              */
@@ -73,7 +74,7 @@ function PromptModal({ s, state, open, onDone }: { s: Styles; state: PromptState
           style={[s.modal.input, { fontFamily: MONO }]}
         />
         <View style={[s.modal.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Btn s={s.modal} label="Annuler" onPress={() => finish(null)} />
+          <Btn s={s.modal} label={tr("Cancel")} onPress={() => finish(null)} />
           <Btn s={s.modal} primary label={state.confirm} onPress={() => finish(value)} disabled={!value.trim()} />
         </View>
       </Modal.Content>
@@ -103,7 +104,7 @@ function EditorModal({ s, server, path, open, onClose }: { s: Styles; server: Se
     setSaving(true);
     try {
       await write({ id: server.id, path, text: value });
-      toast.show("Fichier enregistré", { variant: "success" });
+      toast.show(tr("File saved"), { variant: "success" });
       onClose();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -120,7 +121,7 @@ function EditorModal({ s, server, path, open, onClose }: { s: Styles; server: Se
         </Text>
         {query.isLoading ? <ActivityIndicator color={s.modal.c.accent} /> : null}
         {query.error ? <ErrorBox s={s.modal} message={errorMessage(query.error)} /> : null}
-        {query.data?.binary ? <ErrorBox s={s.modal} message="Fichier binaire : édition impossible, utilisez Télécharger." /> : null}
+        {query.data?.binary ? <ErrorBox s={s.modal} message={tr("Binary file: cannot edit, use Download.")} /> : null}
         {query.data && !query.data.binary ? (
           <TextInput
             {...MONO_SURFACE}
@@ -135,8 +136,8 @@ function EditorModal({ s, server, path, open, onClose }: { s: Styles; server: Se
           />
         ) : null}
         <View style={[s.modal.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Btn s={s.modal} label="Fermer" onPress={onClose} />
-          <Btn s={s.modal} primary icon="Save" label="Enregistrer" disabled={!dirty} busy={saving} onPress={() => void save()} />
+          <Btn s={s.modal} label={tr("Close")} onPress={onClose} />
+          <Btn s={s.modal} primary icon="Save" label={tr("Save")} disabled={!dirty} busy={saving} onPress={() => void save()} />
         </View>
       </Modal.Content>
     </Modal>
@@ -255,7 +256,7 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
 
   const download = async (e: FileEntry) => {
     const path = joinPath(cwd, e.name);
-    await run(`Téléchargement de ${e.name}`, async () => {
+    await run(tr("Downloading {{name}}", { name: e.name }), async () => {
       const parts: Uint8Array[] = [];
       let offset = 0;
       let size = e.size;
@@ -266,7 +267,7 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
         if (bytes.length === 0) break;
         parts.push(bytes);
         offset += bytes.length;
-        setBusy(`Téléchargement de ${e.name} : ${Math.round((offset / Math.max(1, size)) * 100)} %`);
+        setBusy(tr("Downloading {{name}}: {{p1}} %", { name: e.name, p1: Math.round((offset / Math.max(1, size)) * 100) }));
       } while (offset < size);
       saveDownload(e.name, parts);
     });
@@ -291,7 +292,7 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
           } while (offset < file.size);
         }
       },
-      `${files.length} fichier(s) envoyé(s)`,
+      tr("{{length}} file(s) sent", { length: files.length }),
     );
   };
 
@@ -306,7 +307,7 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
       return;
     }
     await run("Archive", async () => {
-      setBusy(`Compression de ${list.length} élément(s)...`);
+      setBusy(tr("Compressing {{length}} item(s)...", { length: list.length }));
       const arc = await archive({ id: server.id, dir: cwd, names: list.map((e) => e.name) });
       const parts: Uint8Array[] = [];
       let offset = 0;
@@ -317,7 +318,7 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
         parts.push(bytes);
         offset += bytes.length;
         done = res.done || !bytes.length;
-        setBusy(`Téléchargement de ${arc.name} : ${Math.round((offset / Math.max(1, res.size)) * 100)} %`);
+        setBusy(tr("Downloading {{name}}: {{p1}} %", { name: arc.name, p1: Math.round((offset / Math.max(1, res.size)) * 100) }));
       }
       saveDownload(arc.name, parts);
     });
@@ -329,12 +330,12 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
       return;
     }
     const ok = await confirmAction(
-      "Supprimer",
+      tr("Delete"),
       `Supprimer définitivement ${pickedEntries.length} éléments de ${cwd} ?\n\n${pickedEntries.map((e) => e.name).slice(0, 12).join(", ")}${pickedEntries.length > 12 ? "..." : ""}`,
-      "Supprimer",
+      tr("Delete"),
     );
     if (!ok) return;
-    await run("Suppression", () => action({ action: "delete", id: server.id, paths: pickedEntries.map((e) => joinPath(cwd, e.name)) }), "Supprimé");
+    await run("Suppression", () => action({ action: "delete", id: server.id, paths: pickedEntries.map((e) => joinPath(cwd, e.name)) }), tr("Deleted"));
     setPicked([]);
   };
 
@@ -343,77 +344,77 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
       if (pickedEntries[0]) await toLocal(pickedEntries[0]);
       return;
     }
-    const dir = await ask("Copier vers l'hôte Paseo", `${pickedEntries.length} éléments, dossier de destination (machine Paseo)`, localDir ?? "~", "Copier");
+    const dir = await ask(tr("Copy to the Paseo host"), tr("{{length}} items, destination folder (Paseo machine)", { length: pickedEntries.length }), localDir ?? "~", tr("Copy"));
     if (!dir) return;
     await run("Copie", async () => {
       for (const e of pickedEntries) {
-        setBusy(`Copie de ${e.name}...`);
+        setBusy(tr("Copying {{name}}...", { name: e.name }));
         await transfer({ id: server.id, direction: "to-local", source: joinPath(cwd, e.name), targetDir: dir });
       }
-    }, `${pickedEntries.length} élément(s) copié(s)`);
+    }, tr("{{length}} item(s) copied", { length: pickedEntries.length }));
   };
 
   const toLocal = async (e: FileEntry) => {
-    const dir = await ask("Copier vers l'hôte Paseo", "Dossier de destination (sur la machine Paseo)", localDir ?? "~", "Copier");
+    const dir = await ask(tr("Copy to the Paseo host"), tr("Destination folder (on the Paseo machine)"), localDir ?? "~", tr("Copy"));
     if (!dir) return;
-    await run(`Copie de ${e.name}`, async () => {
+    await run(tr("Copy of {{name}}", { name: e.name }), async () => {
       const res = await transfer({ id: server.id, direction: "to-local", source: joinPath(cwd, e.name), targetDir: dir });
-      toast.show(`Copié : ${res.target}`, { variant: "success" });
+      toast.show(tr("Copied: {{target}}", { target: res.target }), { variant: "success" });
     });
   };
 
   const fromLocal = async () => {
     const src = await ask(
-      "Envoyer depuis l'hôte Paseo",
-      `Fichier ou dossier sur la machine Paseo, copié dans ${cwd}`,
+      tr("Send from the Paseo host"),
+      tr("File or folder on the Paseo machine, copied to {{cwd}}", { cwd: cwd }),
       localDir ? `${localDir.replace(/\/+$/, "")}/` : "",
-      "Envoyer",
+      tr("Send"),
     );
     if (!src) return;
-    await run(`Envoi de ${src}`, () => transfer({ id: server.id, direction: "to-remote", source: src, targetDir: cwd }), "Envoi terminé");
+    await run(`Envoi de ${src}`, () => transfer({ id: server.id, direction: "to-remote", source: src, targetDir: cwd }), tr("Upload finished"));
   };
 
   const rename = async (e: FileEntry) => {
-    const name = await ask("Renommer", "Nouveau nom (ou chemin absolu pour déplacer)", e.name, "Renommer");
+    const name = await ask(tr("Rename"), tr("New name (or absolute path to move)"), e.name, tr("Rename"));
     if (!name || name === e.name) return;
     const to = name.startsWith("/") ? name : joinPath(cwd, name);
     await run("Renommage", () => action({ action: "rename", id: server.id, from: joinPath(cwd, e.name), to }));
   };
 
   const duplicate = async (e: FileEntry) => {
-    const name = await ask("Dupliquer", "Nom de la copie", `${e.name}.copie`, "Dupliquer");
+    const name = await ask(tr("Duplicate"), tr("Name of the copy"), `${e.name}.copie`, tr("Duplicate"));
     if (!name) return;
     const to = name.startsWith("/") ? name : joinPath(cwd, name);
     await run("Copie", () => action({ action: "copy", id: server.id, from: joinPath(cwd, e.name), to }));
   };
 
   const chmod = async (e: FileEntry) => {
-    const mode = await ask("Permissions", "Mode octal (ex. 644, 755) ou symbolique (u+x)", e.mode, "Appliquer");
+    const mode = await ask("Permissions", tr("Octal mode (e.g. 644, 755) or symbolic (u+x)"), e.mode, tr("Apply"));
     if (!mode) return;
     await run("chmod", () => action({ action: "chmod", id: server.id, path: joinPath(cwd, e.name), mode: mode.trim() }));
   };
 
   const remove = async (e: FileEntry) => {
     const ok = await confirmAction(
-      "Supprimer",
-      `Supprimer définitivement ${isDir(e) ? "le dossier" : "le fichier"} "${joinPath(cwd, e.name)}" ?`,
-      "Supprimer",
+      tr("Delete"),
+      tr("Permanently delete {{p0}} \"{{p1}}\"?", { p0: isDir(e) ? tr("the folder") : tr("the file"), p1: joinPath(cwd, e.name) }),
+      tr("Delete"),
     );
     if (!ok) return;
-    await run("Suppression", () => action({ action: "delete", id: server.id, paths: [joinPath(cwd, e.name)] }), "Supprimé");
+    await run("Suppression", () => action({ action: "delete", id: server.id, paths: [joinPath(cwd, e.name)] }), tr("Deleted"));
   };
 
   const mkdir = async () => {
-    const name = await ask("Nouveau dossier", `Dans ${cwd}`, "", "Créer");
+    const name = await ask(tr("New folder"), tr("In {{cwd}}", { cwd: cwd }), "", tr("Create"));
     if (!name) return;
-    await run("Création", () => action({ action: "mkdir", id: server.id, path: name.startsWith("/") ? name : joinPath(cwd, name) }));
+    await run(tr("Created"), () => action({ action: "mkdir", id: server.id, path: name.startsWith("/") ? name : joinPath(cwd, name) }));
   };
 
   const newFile = async () => {
-    const name = await ask("Nouveau fichier", `Dans ${cwd}`, "", "Créer");
+    const name = await ask(tr("New file"), tr("In {{cwd}}", { cwd: cwd }), "", tr("Create"));
     if (!name) return;
     const path = name.startsWith("/") ? name : joinPath(cwd, name);
-    await run("Création", () => action({ action: "touch", id: server.id, path }));
+    await run(tr("Created"), () => action({ action: "touch", id: server.id, path }));
     setEditing(path);
   };
 
@@ -492,38 +493,38 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
           style={{ flexGrow: 0, backgroundColor: s.x.toolbar, borderBottomWidth: 1, borderBottomColor: s.c.border }}
           contentContainerStyle={{ paddingHorizontal: 4, gap: 4, alignItems: "center" }}
         >
-          {tool("FolderUp", "Dossier parent", s.x.folder, () => go(parentPath(cwd)))}
-          {tool("House", "Dossier personnel", s.c.foreground, () => go("~"))}
-          {tool("RefreshCw", "Rafraîchir le dossier", s.x.green, reload)}
-          {isWeb ? tool("ArrowUpFromLine", "Envoyer des fichiers depuis ce téléphone", s.x.green, () => void upload()) : null}
-          {tool("FolderPlus", "Créer un dossier", s.x.folder, () => void mkdir())}
-          {tool("FilePlus", "Créer un fichier", s.c.foreground, () => void newFile())}
-          {tool("SquareTerminal", "Ouvrir un terminal dans ce dossier", s.x.ssh, () => onOpenTerminalHere(cwd))}
-          {tool("HardDriveUpload", "Envoyer depuis l'hôte Paseo", s.x.orange, () => void fromLocal())}
-          {tool(showHidden ? "Eye" : "EyeOff", showHidden ? "Masquer les fichiers cachés" : "Afficher les fichiers cachés", s.c.foregroundMuted, () => setShowHidden(!showHidden))}
+          {tool("FolderUp", tr("Parent folder"), s.x.folder, () => go(parentPath(cwd)))}
+          {tool("House", tr("Home folder"), s.c.foreground, () => go("~"))}
+          {tool("RefreshCw", tr("Refresh the folder"), s.x.green, reload)}
+          {isWeb ? tool("ArrowUpFromLine", tr("Send files from this phone"), s.x.green, () => void upload()) : null}
+          {tool("FolderPlus", tr("Create a folder"), s.x.folder, () => void mkdir())}
+          {tool("FilePlus", tr("Create a file"), s.c.foreground, () => void newFile())}
+          {tool("SquareTerminal", tr("Open a terminal in this folder"), s.x.ssh, () => onOpenTerminalHere(cwd))}
+          {tool("HardDriveUpload", tr("Send from the Paseo host"), s.x.orange, () => void fromLocal())}
+          {tool(showHidden ? "Eye" : "EyeOff", showHidden ? tr("Hide hidden files") : tr("Show hidden files"), s.c.foregroundMuted, () => setShowHidden(!showHidden))}
         </ScrollView>
       ) : (
         <View style={[s.row, { gap: 0, flexWrap: "wrap", backgroundColor: s.x.toolbar, borderBottomWidth: 1, borderBottomColor: s.c.border, paddingHorizontal: 2 }]}>
-        {tool("FolderUp", "Dossier parent", s.x.folder, () => go(parentPath(cwd)))}
+        {tool("FolderUp", tr("Parent folder"), s.x.folder, () => go(parentPath(cwd)))}
         {isWeb
-          ? tool("ArrowDownToLine", "Télécharger la sélection (dossiers et sélection multiple en .tar.gz)", s.x.blue, () => void downloadSelection(), !picked.length)
+          ? tool("ArrowDownToLine", tr("Download the selection (folders and multi-selection as .tar.gz)"), s.x.blue, () => void downloadSelection(), !picked.length)
           : null}
-        {isWeb ? tool("ArrowUpFromLine", "Envoyer des fichiers vers le dossier courant", s.x.green, () => void upload()) : null}
-        {tool("RefreshCw", "Rafraîchir le dossier", s.x.green, reload)}
-        {tool("FolderPlus", "Créer un dossier", s.x.folder, () => void mkdir())}
-        {tool("FilePlus", "Créer un fichier", s.c.foreground, () => void newFile())}
-        {tool("CircleX", "Supprimer la sélection", s.x.red, () => void removeSelection(), !picked.length)}
-        {tool("ListChecks", picked.length === entries.length && entries.length ? "Tout désélectionner" : "Tout sélectionner", s.c.foregroundMuted, () =>
+        {isWeb ? tool("ArrowUpFromLine", tr("Send files to the current folder"), s.x.green, () => void upload()) : null}
+        {tool("RefreshCw", tr("Refresh the folder"), s.x.green, reload)}
+        {tool("FolderPlus", tr("Create a folder"), s.x.folder, () => void mkdir())}
+        {tool("FilePlus", tr("Create a file"), s.c.foreground, () => void newFile())}
+        {tool("CircleX", tr("Delete the selection"), s.x.red, () => void removeSelection(), !picked.length)}
+        {tool("ListChecks", picked.length === entries.length && entries.length ? tr("Deselect all") : tr("Select all"), s.c.foregroundMuted, () =>
           setPicked(picked.length === entries.length ? [] : entries.map((e) => e.name)),
         )}
-        {tool("TextCursorInput", "Renommer la sélection", s.x.blue, () => sel && void rename(sel), !sel)}
-        {tool("FilePen", "Éditer le fichier sélectionné", s.x.blue, () => sel && setEditing(joinPath(cwd, sel.name)), !sel || isDir(sel))}
-        {tool("Wrench", "Permissions de la sélection", s.c.foregroundMuted, () => sel && void chmod(sel), !sel)}
-        {tool("HardDriveDownload", "Copier la sélection vers l'hôte Paseo", s.x.orange, () => void toLocalSelection(), !picked.length)}
-        {tool("ArrowRightLeft", "Copier la sélection vers un autre serveur", s.x.ssh, () => setCopyTarget({ names: [...picked] }), !picked.length)}
-        {tool("HardDriveUpload", "Envoyer depuis l'hôte Paseo", s.x.orange, () => void fromLocal())}
-        {tool("SquareTerminal", "Ouvrir un terminal dans ce dossier", s.x.ssh, () => onOpenTerminalHere(sel && isDir(sel) ? joinPath(cwd, sel.name) : cwd))}
-        {tool(showHidden ? "Eye" : "EyeOff", showHidden ? "Masquer les fichiers cachés" : "Afficher les fichiers cachés", s.c.foregroundMuted, () => setShowHidden(!showHidden))}
+        {tool("TextCursorInput", tr("Rename the selection"), s.x.blue, () => sel && void rename(sel), !sel)}
+        {tool("FilePen", tr("Edit the selected file"), s.x.blue, () => sel && setEditing(joinPath(cwd, sel.name)), !sel || isDir(sel))}
+        {tool("Wrench", tr("Permissions of the selection"), s.c.foregroundMuted, () => sel && void chmod(sel), !sel)}
+        {tool("HardDriveDownload", tr("Copy selection to the Paseo host"), s.x.orange, () => void toLocalSelection(), !picked.length)}
+        {tool("ArrowRightLeft", tr("Copy selection to another server"), s.x.ssh, () => setCopyTarget({ names: [...picked] }), !picked.length)}
+        {tool("HardDriveUpload", tr("Send from the Paseo host"), s.x.orange, () => void fromLocal())}
+        {tool("SquareTerminal", tr("Open a terminal in this folder"), s.x.ssh, () => onOpenTerminalHere(sel && isDir(sel) ? joinPath(cwd, sel.name) : cwd))}
+        {tool(showHidden ? "Eye" : "EyeOff", showHidden ? tr("Hide hidden files") : tr("Show hidden files"), s.c.foregroundMuted, () => setShowHidden(!showHidden))}
       </View>
       )}
       <View style={[s.row, { margin: 3, borderWidth: 1, borderColor: s.c.border, backgroundColor: s.c.surface1 }]}>
@@ -535,8 +536,8 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
           autoCorrect={false}
           style={{ flex: 1, color: s.c.foreground, fontSize: 12, paddingHorizontal: 6, paddingVertical: 3, borderWidth: 0 }}
         />
-        <IconBtn s={s} icon="House" label="Dossier personnel" size={13} onPress={() => go("~")} />
-        <IconBtn s={s} icon="Copy" label="Copier le chemin" size={13} onPress={() => void copyText(cwd).then(() => toast.show("Chemin copié"))} />
+        <IconBtn s={s} icon="House" label={tr("Home folder")} size={13} onPress={() => go("~")} />
+        <IconBtn s={s} icon="Copy" label={tr("Copy the path")} size={13} onPress={() => void copyText(cwd).then(() => toast.show(tr("Path copied")))} />
       </View>
       {busy ? (
         <View style={[s.row, { gap: 8, padding: 4 }]}>
@@ -656,14 +657,14 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
             </Pressable>
           );
         })}
-        {query.data && entries.length === 0 ? <Empty s={s} icon="FolderOpen" text="Dossier vide" /> : null}
+        {query.data && entries.length === 0 ? <Empty s={s} icon="FolderOpen" text={tr("Empty folder")} /> : null}
       </View>
       {/* Below the list: showing / hiding it never moves the rows under the pointer. */}
       {picked.length > 1 ? (
         <View style={[s.row, { gap: 6, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: s.x.selection }]}>
           <Text style={[s.small, { color: s.c.foreground, flex: 1 }]}>{picked.length} éléments sélectionnés (Ctrl+clic, Maj+clic)</Text>
           <Text onPress={() => setPicked([])} style={[s.small, { color: s.c.foreground, textDecorationLine: "underline" }]}>
-            Désélectionner
+            {tr("Deselect")}
           </Text>
         </View>
       ) : null}
@@ -676,28 +677,28 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
             {(
               [
                 isDir(menuEntry)
-                  ? { icon: "FolderOpen", label: "Ouvrir", fn: () => go(joinPath(cwd, menuEntry.name)) }
-                  : { icon: "FilePen", label: "Éditer", fn: () => setEditing(joinPath(cwd, menuEntry.name)) },
+                  ? { icon: "FolderOpen", label: tr("Open"), fn: () => go(joinPath(cwd, menuEntry.name)) }
+                  : { icon: "FilePen", label: tr("Edit file"), fn: () => setEditing(joinPath(cwd, menuEntry.name)) },
                 isWeb
                   ? {
                       icon: "Download",
-                      label: isDir(menuEntry) ? "Télécharger le dossier (.tar.gz)" : "Télécharger sur cet ordinateur",
+                      label: isDir(menuEntry) ? tr("Download the folder (.tar.gz)") : tr("Download to this computer"),
                       fn: () => void downloadSelection([menuEntry]),
                     }
                   : null,
-                { icon: "HardDriveDownload", label: "Copier vers l'hôte Paseo (workspace)", fn: () => void toLocal(menuEntry) },
+                { icon: "HardDriveDownload", label: tr("Copy to the Paseo host (workspace)"), fn: () => void toLocal(menuEntry) },
                 isDir(menuEntry)
-                  ? { icon: "SquareTerminal", label: "Ouvrir un terminal ici", fn: () => onOpenTerminalHere(joinPath(cwd, menuEntry.name)) }
+                  ? { icon: "SquareTerminal", label: tr("Open a terminal here"), fn: () => onOpenTerminalHere(joinPath(cwd, menuEntry.name)) }
                   : null,
-                { icon: "TextCursorInput", label: "Renommer / déplacer", fn: () => void rename(menuEntry) },
-                { icon: "CopyPlus", label: "Dupliquer", fn: () => void duplicate(menuEntry) },
+                { icon: "TextCursorInput", label: tr("Rename / move"), fn: () => void rename(menuEntry) },
+                { icon: "CopyPlus", label: tr("Duplicate"), fn: () => void duplicate(menuEntry) },
                 { icon: "Lock", label: "Permissions (chmod)", fn: () => void chmod(menuEntry) },
                 {
                   icon: "Copy",
-                  label: "Copier le chemin",
-                  fn: () => void copyText(joinPath(cwd, menuEntry.name)).then(() => toast.show("Chemin copié")),
+                  label: tr("Copy the path"),
+                  fn: () => void copyText(joinPath(cwd, menuEntry.name)).then(() => toast.show(tr("Path copied"))),
                 },
-                { icon: "Trash2", label: "Supprimer", fn: () => void remove(menuEntry), danger: true },
+                { icon: "Trash2", label: tr("Delete"), fn: () => void remove(menuEntry), danger: true },
               ] as ({ icon: string; label: string; fn(): void; danger?: boolean } | null)[]
             )
               .filter((x): x is { icon: string; label: string; fn(): void; danger?: boolean } => x !== null)
@@ -741,12 +742,12 @@ export function FileBrowser({ s, server, compact, tiny, touch = false, localDir,
           onClose={() => setCopyTarget(null)}
           onCopy={(to, targetDir) =>
             void run(
-              "Copie entre serveurs",
+              tr("Server-to-server copy"),
               async () => {
-                setBusy(`Copie de ${copyL.shown?.names.length} élément(s) vers ${to.name}...`);
+                setBusy(tr("Copying {{length}} item(s) to {{name}}...", { length: copyL.shown?.names.length, name: to.name }));
                 await copyServer({ fromId: server.id, dir: cwd, names: copyL.shown?.names ?? [], toId: to.id, targetDir });
               },
-              `Copié vers ${to.name}:${targetDir}`,
+              tr("Copied to {{name}}:{{targetDir}}", { name: to.name, targetDir: targetDir }),
             )
           }
         />
@@ -779,13 +780,13 @@ function CopyToServerModal({
   const [target, setTarget] = useState<Server | null>(servers.find((x) => x.id !== from.id) ?? null);
   const [targetDir, setTargetDir] = useState(dir);
   return (
-    <Modal title="Copier vers un autre serveur" open={open} onOpenChange={(o) => !o && onClose()}>
+    <Modal title={tr("Copy to another server")} open={open} onOpenChange={(o) => !o && onClose()}>
       <Modal.Content>
         <Text style={s.muted}>
           {names.length} élément(s) de {from.name}:{dir}
         </Text>
         <Text style={s.small}>{names.slice(0, 10).join(", ") + (names.length > 10 ? "..." : "")}</Text>
-        <Text style={s.text}>Serveur de destination</Text>
+        <Text style={s.text}>{tr("Destination server")}</Text>
         <View style={[s.row, { gap: 6, flexWrap: "wrap" }]}>
           {servers.map((x) => (
             <Pressable
@@ -798,16 +799,16 @@ function CopyToServerModal({
             </Pressable>
           ))}
         </View>
-        <Text style={s.text}>Dossier de destination</Text>
+        <Text style={s.text}>{tr("Destination folder")}</Text>
         <TextInput value={targetDir} onChangeText={setTargetDir} autoCapitalize="none" autoCorrect={false} style={[s.input, { fontFamily: MONO }]} />
-        <Text style={s.small}>Les dossiers sont copiés avec leur contenu ; un fichier du même nom est remplacé.</Text>
+        <Text style={s.small}>{tr("Folders are copied with their contents; a file with the same name is replaced.")}</Text>
         <View style={[s.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Btn s={s} label="Annuler" onPress={onClose} />
+          <Btn s={s} label={tr("Cancel")} onPress={onClose} />
           <Btn
             s={s}
             primary
             icon="ArrowRightLeft"
-            label="Copier"
+            label={tr("Copy")}
             disabled={!target || !targetDir.trim()}
             onPress={() => {
               if (!target) return;

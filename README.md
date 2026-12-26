@@ -14,6 +14,16 @@
 
 </div>
 
+## Languages
+
+The interface is translated with Paseo's plugin translation runtime and follows the app language
+(Settings → Language): English is the source language and French is bundled as a full locale. Switching
+language updates the plugin without reloading it.
+
+Messages live in `client/locales/en.json` and `client/locales/fr.json`; keys are the English text and may
+contain `{{name}}` placeholders. To add a locale, drop `<locale>.json` next to them and list it in
+`client/i18n.tsx`. Server-side SSH and SFTP errors are English only, because the daemon has no locale.
+
 SSH Manager is a [Paseo](https://github.com/getpaseo/paseo) plugin that brings the day-to-day tools of
 MobaXterm to Paseo: a session tree with all your servers, full xterm-emulated terminals, an Sftp file
 browser, MultiExec, server monitoring, SSH key management and tunnels. It works in the desktop app, in the

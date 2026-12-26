@@ -8,6 +8,7 @@ import { errorMessage, formatBytes, formatDate, MONO, type Styles } from "./util
 import { useVisible } from "./visibility";
 import { base64ToBytes, confirmAction, isWeb, saveDownload } from "./web";
 import { Btn, Empty, ErrorBox, IconBtn } from "./widgets";
+import { tr } from "./i18n";
 
 export const LOGS_KEY = ["ssh-manager", "logs"];
 
@@ -45,7 +46,7 @@ export function Logs({ s }: { s: Styles }) {
   };
 
   const remove = async (name: string) => {
-    if (!(await confirmAction("Supprimer le journal", `Supprimer ${name} ?`, "Supprimer"))) return;
+    if (!(await confirmAction(tr("Delete the log"), tr("Delete {{name}}?", { name: name }), tr("Delete")))) return;
     try {
       await del({ name });
       void qc.invalidateQueries({ queryKey: LOGS_KEY });
@@ -63,7 +64,7 @@ export function Logs({ s }: { s: Styles }) {
         session (paramètres avancés) ou pour un onglet (clic droit sur l'onglet).
       </Text>
       {query.error ? <ErrorBox s={s} message={errorMessage(query.error)} /> : null}
-      {query.data && files.length === 0 ? <Empty s={s} icon="ScrollText" text="Aucun journal pour l'instant." /> : null}
+      {query.data && files.length === 0 ? <Empty s={s} icon="ScrollText" text={tr("No logs yet.")} /> : null}
       {files.map((f) => (
         <View key={f.name} style={[s.card, s.row, { padding: 8, gap: 8 }]}>
           <Icon name="ScrollText" size={16} color={active.has(f.name) ? s.x.red : s.c.foregroundMuted} />
@@ -76,8 +77,8 @@ export function Logs({ s }: { s: Styles }) {
               {active.has(f.name) ? "  -  enregistrement en cours" : ""}
             </Text>
           </View>
-          {isWeb ? <Btn s={s} compact icon="Download" label="Télécharger" busy={busy === f.name} onPress={() => void download(f.name)} /> : null}
-          {!active.has(f.name) ? <IconBtn s={s} icon="Trash2" label="Supprimer" color={s.x.red} onPress={() => void remove(f.name)} /> : null}
+          {isWeb ? <Btn s={s} compact icon="Download" label={tr("Download")} busy={busy === f.name} onPress={() => void download(f.name)} /> : null}
+          {!active.has(f.name) ? <IconBtn s={s} icon="Trash2" label={tr("Delete")} color={s.x.red} onPress={() => void remove(f.name)} /> : null}
         </View>
       ))}
     </View>

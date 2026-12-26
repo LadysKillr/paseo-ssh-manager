@@ -11,6 +11,7 @@ import { dialogStore } from "./dialog-store";
 import { lastScreens, ScreenLines } from "./terminal-view";
 import { errorMessage, isHovered, MONO, MONO_SURFACE, webProps, type AppTab, type Styles } from "./util";
 import { Btn, ErrorBox, IconBtn } from "./widgets";
+import { tr } from "./i18n";
 
 /* ------------------------------------------------------------------ */
 /* Tab bar                                                             */
@@ -103,7 +104,7 @@ export function TabBar({
               </Text>
               {t.logging ? <View accessibilityLabel="Enregistrement en cours" style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: s.x.red }} /> : null}
               {t.watching || t.alerted ? <Icon name={t.alerted ? "BellRing" : "Bell"} size={12} color={t.alerted ? s.x.star : s.c.foregroundMuted} /> : null}
-              <Pressable accessibilityLabel="Fermer l'onglet" onPress={() => onClose(t)} style={{ padding: 2 }}>
+              <Pressable accessibilityLabel={tr("Close the tab")} onPress={() => onClose(t)} style={{ padding: 2 }}>
                 <Icon name="X" size={12} color={s.c.foregroundMuted} />
               </Pressable>
             </Pressable>
@@ -150,18 +151,18 @@ export function DeadSession({
     <Pressable style={{ flex: 1, backgroundColor: s.x.termBg }} onPress={() => input.current?.focus()}>
       <View {...MONO_SURFACE} style={{ flex: 1, padding: 6, opacity: 0.55, overflow: "hidden" }}>{last ? <ScreenLines s={s} screen={last} fontSize={fontSize} /> : null}</View>
       <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: 14, gap: 4, backgroundColor: "rgba(0,0,0,0.75)", borderTopWidth: 1, borderTopColor: s.x.red }}>
-        <Text style={{ color: s.x.red, fontFamily: MONO, fontSize: 13, fontWeight: "bold" }}>Session terminée</Text>
+        <Text style={{ color: s.x.red, fontFamily: MONO, fontSize: 13, fontWeight: "bold" }}>{tr("Session ended")}</Text>
         {remaining !== null ? (
-          <Text style={{ color: s.x.star, fontFamily: MONO, fontSize: 12 }}>{`  -  Reconnexion automatique dans ${remaining} s`}</Text>
+          <Text style={{ color: s.x.star, fontFamily: MONO, fontSize: 12 }}>{tr("-  Auto-reconnect in {{remaining}}s", { remaining: remaining })}</Text>
         ) : null}
         <Text style={{ color: s.x.termFg, fontFamily: MONO, fontSize: 12 }}>
-          {tab.serverId ? "  -  Appuyez sur <Entrée> ou <R> pour relancer la session" : "  -  Session rapide : relancez-la depuis Quick connect"}
+          {tab.serverId ? tr("-  Press <Enter> or <R> to restart the session") : tr("-  Quick session: launch it again from Quick connect")}
         </Text>
-        <Text style={{ color: s.x.termFg, fontFamily: MONO, fontSize: 12 }}>{"  -  Appuyez sur <Échap> pour fermer l'onglet"}</Text>
+        <Text style={{ color: s.x.termFg, fontFamily: MONO, fontSize: 12 }}>{tr("-  Press <Esc> to close the tab")}</Text>
         <View style={[s.row, { gap: 8, marginTop: 6 }]}>
           {tab.serverId ? <Btn s={s} primary icon="RotateCcw" label="Relancer" onPress={onRestart} /> : null}
-          {remaining !== null ? <Btn s={s} icon="TimerOff" label="Annuler la reconnexion" onPress={onCancelReconnect} /> : null}
-          <Btn s={s} icon="X" label="Fermer l'onglet" onPress={onClose} />
+          {remaining !== null ? <Btn s={s} icon="TimerOff" label={tr("Cancel reconnect")} onPress={onCancelReconnect} /> : null}
+          <Btn s={s} icon="X" label={tr("Close the tab")} onPress={onClose} />
         </View>
       </View>
       <TextInput

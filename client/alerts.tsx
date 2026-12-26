@@ -7,6 +7,7 @@ import type { TabModel } from "./tabs";
 import { errorMessage, MONO, useLinger, type Styles } from "./util";
 import { askNotificationPermission } from "./web";
 import { Btn, Check } from "./widgets";
+import { tr } from "./i18n";
 
 /**
  * Alerts of a terminal (MobaXterm-like): a word appears in the output, a long command ends (the
@@ -65,7 +66,7 @@ export function AlertModal({
           };
       if (value) askNotificationPermission();
       await watch({ terminalId: shown.id, label: shown.label, watch: value });
-      toast.show(remove ? "Alertes retirées" : "Alertes enregistrées", { variant: "success" });
+      toast.show(remove ? tr("Alerts removed") : tr("Alerts saved"), { variant: "success" });
       onSaved();
       onClose();
     } catch (err) {
@@ -83,10 +84,10 @@ export function AlertModal({
     <Modal title={`Alertes : ${shown.label}`} open={open} onOpenChange={(o) => !o && onClose()}>
       <Modal.Content>
         <Text style={s.muted}>
-          Une alerte affiche un message, une notification du bureau et une cloche sur l'onglet, même si vous êtes sur une autre page de Paseo.
+          {tr("An alert shows a message, a desktop notification and a bell on the tab, even when you are on another Paseo page.")}
         </Text>
         <View style={{ gap: 4 }}>
-          <Text style={s.text}>Quand un de ces mots apparaît (séparés par des virgules)</Text>
+          <Text style={s.text}>{tr("When one of these words appears (comma separated)")}</Text>
           <TextInput
             value={keywords}
             onChangeText={setKeywords}
@@ -96,23 +97,23 @@ export function AlertModal({
             autoCorrect={false}
             style={[s.input, { fontFamily: MONO }]}
           />
-          <Text style={s.small}>Sans tenir compte des majuscules. La ligne de commande que vous tapez n'est pas prise en compte.</Text>
+          <Text style={s.small}>{tr("Case insensitive. The command line you type is not taken into account.")}</Text>
         </View>
         <View style={[s.row, { gap: 8, flexWrap: "wrap" }]}>
-          <Check s={s} checked={idleOn} onToggle={() => setIdleOn(!idleOn)} label="Quand une commande longue se termine : plus de sortie depuis" />
+          <Check s={s} checked={idleOn} onToggle={() => setIdleOn(!idleOn)} label={tr("When a long command finishes: no output for")} />
           {seconds(idleSec, setIdleSec)}
           <Text style={s.text}>s</Text>
         </View>
         <View style={[s.row, { gap: 8, flexWrap: "wrap" }]}>
-          <Check s={s} checked={activityOn} onToggle={() => setActivityOn(!activityOn)} label="Quand le terminal se réveille après" />
+          <Check s={s} checked={activityOn} onToggle={() => setActivityOn(!activityOn)} label={tr("When the terminal wakes up after")} />
           {seconds(activitySec, setActivitySec)}
           <Text style={s.text}>s de silence</Text>
         </View>
-        <Check s={s} checked={once} onToggle={() => setOnce(!once)} label="Une seule fois (retirer l'alerte après la première notification)" />
+        <Check s={s} checked={once} onToggle={() => setOnce(!once)} label={tr("Only once (remove the alert after the first notification)")} />
         <View style={[s.row, { gap: 8, justifyContent: "flex-end" }]}>
-          {current ? <Btn s={s} danger icon="BellOff" label="Retirer les alertes" onPress={() => void save(true)} /> : null}
-          <Btn s={s} label="Annuler" onPress={onClose} />
-          <Btn s={s} primary icon="Bell" label="Enregistrer" busy={busy} onPress={() => void save()} />
+          {current ? <Btn s={s} danger icon="BellOff" label={tr("Remove the alerts")} onPress={() => void save(true)} /> : null}
+          <Btn s={s} label={tr("Cancel")} onPress={onClose} />
+          <Btn s={s} primary icon="Bell" label={tr("Save")} busy={busy} onPress={() => void save()} />
         </View>
       </Modal.Content>
     </Modal>

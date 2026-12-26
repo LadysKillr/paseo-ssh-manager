@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { createStore, useLinger, useStore, type Styles } from "./util";
 import { Btn, Check } from "./widgets";
+import { tr } from "./i18n";
 
 /**
  * In-app confirmation dialog. Native dialogs (window.confirm / alert) are not used: in the Paseo
@@ -23,7 +24,7 @@ interface ConfirmRequest {
 const requestStore = createStore<ConfirmRequest | null>(null);
 let nextId = 1;
 
-export function askConfirm(title: string, message: string, confirmLabel = "Confirmer", onDontAsk?: () => void): Promise<boolean> {
+export function askConfirm(title: string, message: string, confirmLabel = tr("Confirm"), onDontAsk?: () => void): Promise<boolean> {
   return new Promise((resolve) => {
     const previous = requestStore.get();
     previous?.resolve(false);
@@ -68,10 +69,10 @@ export function ConfirmHost({ s }: { s: Styles }) {
           </Text>
         ))}
         {shown.onDontAsk ? (
-          <Check s={s.modal} checked={dontAsk} onToggle={() => setDontAsk(!dontAsk)} label="Ne plus demander (réactivable dans les paramètres du plugin)" />
+          <Check s={s.modal} checked={dontAsk} onToggle={() => setDontAsk(!dontAsk)} label={tr("Do not ask again (can be re-enabled in the plugin settings)")} />
         ) : null}
         <View style={[s.modal.row, { gap: 8, justifyContent: "flex-end" }]}>
-          <Btn s={s.modal} label="Annuler" onPress={() => answer(false)} />
+          <Btn s={s.modal} label={tr("Cancel")} onPress={() => answer(false)} />
           <Btn s={s.modal} primary icon="Check" label={shown.confirmLabel} onPress={() => answer(true)} />
         </View>
       </Modal.Content>

@@ -8,6 +8,7 @@ import { prefsSettings } from "../shared/settings";
 import { useVisible } from "./visibility";
 import { errorMessage, formatBytes, formatRate, formatUptime, frNumber, withAlpha, type Styles } from "./util";
 import { ErrorBox } from "./widgets";
+import { tr } from "./i18n";
 
 function useMonitor(server: Server) {
   const read = useRpc(monitorRpc);
@@ -166,7 +167,7 @@ function Details({ s, m }: { s: Styles; m: MonitorData }) {
         {m.memTotal ? (
           <Gauge
             s={s}
-            label="Mémoire"
+            label={tr("Memory")}
             pct={(m.memUsed / m.memTotal) * 100}
             detail={`${formatBytes(m.memUsed, 2)} / ${formatBytes(m.memTotal, 2)}`}
           />

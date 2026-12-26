@@ -7,6 +7,7 @@ import { keyToData, type KeyEventLike } from "./keys";
 import { TERM_LINE, TerminalView } from "./terminal-view";
 import { errorMessage, MONO, selectionStore, useLinger, useStore, type Styles } from "./util";
 import { Btn, Check } from "./widgets";
+import { tr } from "./i18n";
 
 /**
  * MobaXterm's "multi-execution mode": every open SSH terminal is shown in a grid and every key
@@ -78,18 +79,18 @@ export function MultiExecGrid({
         <Icon name="Layers" size={16} color={focused ? s.x.green : s.c.foregroundMuted} />
         <Text style={[s.text, { fontWeight: "600", flex: 1 }]} numberOfLines={1}>
           {focused
-            ? `Multi-exécution : ce que vous tapez part dans ${targets.length}/${n} terminal(aux) (Ctrl+V ou Shift+Insert pour coller)`
-            : "Multi-exécution en pause : cliquez dans la grille pour reprendre la saisie"}
+            ? tr("Multi-exec: what you type goes to {{length}}/{{n}} terminal(s) (Ctrl+V or Shift+Insert to paste)", { length: targets.length, n: n })
+            : tr("Multi-exec paused: click in the grid to resume typing")}
         </Text>
         <Btn s={s} compact icon="ClipboardPaste" label="Multi-paste" onPress={() => setPasteOpen(true)} />
-        <Btn s={s} compact danger icon="X" label="Quitter le mode multi-exécution" onPress={exit} />
+        <Btn s={s} compact danger icon="X" label={tr("Leave multi-exec mode")} onPress={exit} />
       </View>
 
       <View style={{ flex: 1 }} onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
         {n === 0 ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8 }}>
             <Icon name="SquareTerminal" size={32} color={s.c.foregroundMuted} />
-            <Text style={s.muted}>Aucun terminal SSH ouvert. Ouvrez des sessions (clic droit sur un dossier : ouvrir toutes les sessions).</Text>
+            <Text style={s.muted}>{tr("No SSH terminal open. Open sessions (right-click a folder: open all sessions).")}</Text>
           </View>
         ) : (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap" }} scrollEnabled={narrow}>
@@ -121,7 +122,7 @@ export function MultiExecGrid({
                     />
                   </View>
                   <View style={[s.row, { height: footer, paddingHorizontal: 6, backgroundColor: s.c.surface1 }]}>
-                    <Check s={s} checked={isExcluded} onToggle={() => toggle(t.id)} label={`Exclure "${name}" du mode MultiExec`} />
+                    <Check s={s} checked={isExcluded} onToggle={() => toggle(t.id)} label={tr("Exclude \"{{name}}\" from MultiExec mode", { name: name })} />
                   </View>
                 </View>
               );
@@ -152,8 +153,8 @@ export function MultiExecGrid({
         autoCapitalize="none"
         autoCorrect={false}
         spellCheck={false}
-        accessibilityLabel="Saisie multi-exécution"
-        placeholder={Platform.OS === "web" && !narrow ? undefined : "Saisie envoyée à tous les terminaux"}
+        accessibilityLabel={tr("Multi-exec input")}
+        placeholder={Platform.OS === "web" && !narrow ? undefined : tr("Input sent to all terminals")}
         placeholderTextColor={s.c.foregroundMuted}
         style={
           Platform.OS === "web" && !narrow
@@ -177,14 +178,14 @@ export function MultiExecGrid({
               textAlignVertical="top"
               style={[s.modal.input, { minHeight: 140, fontFamily: MONO, fontSize: 12 }]}
             />
-            <Check s={s.modal} checked={pasteEnter} onToggle={() => setPasteEnter(!pasteEnter)} label="Appuyer sur Entrée après le collage" />
+            <Check s={s.modal} checked={pasteEnter} onToggle={() => setPasteEnter(!pasteEnter)} label={tr("Press Enter after pasting")} />
             <View style={[s.modal.row, { gap: 8, justifyContent: "flex-end" }]}>
-              <Btn s={s.modal} label="Annuler" onPress={() => setPasteOpen(false)} />
+              <Btn s={s.modal} label={tr("Cancel")} onPress={() => setPasteOpen(false)} />
               <Btn
                 s={s.modal}
                 primary
                 icon="ClipboardPaste"
-                label="Coller partout"
+                label={tr("Paste everywhere")}
                 disabled={!pasteText}
                 onPress={() => {
                   send(pasteText.replace(/\r?\n/g, "\r") + (pasteEnter ? "\r" : ""));

@@ -103,7 +103,7 @@ export function listLogs(): { name: string; size: number; mtime: number }[] {
 }
 
 function logPath(name: string): string {
-  if (!/^[A-Za-z0-9._-]+\.log$/.test(name)) throw new Error("Nom de journal invalide");
+  if (!/^[A-Za-z0-9._-]+\.log$/.test(name)) throw new Error("Invalid log name");
   return join(logsDir(), name);
 }
 
@@ -124,7 +124,7 @@ export function readLog(name: string, offset: number, length: number): { base64:
 }
 
 export function deleteLog(name: string): void {
-  for (const s of logs.values()) if (s.name === name) throw new Error("Ce journal est en cours d'enregistrement");
+  for (const s of logs.values()) if (s.name === name) throw new Error("This log is being recorded");
   rmSync(logPath(name), { force: true });
 }
 
@@ -248,7 +248,7 @@ export function onOutput(terminalId: string, raw: string): void {
   const cfg = watch.config;
 
   if (cfg.activitySec && now - watch.lastOutput >= cfg.activitySec * 1000 && text.trim()) {
-    emit(terminalId, "activity", `${watch.label} : nouvelle activité après ${Math.round((now - watch.lastOutput) / 1000)} s de silence`);
+    emit(terminalId, "activity", `${watch.label}: new activity after ${Math.round((now - watch.lastOutput) / 1000)}s of silence`);
     if (!watches.has(terminalId)) return;
   }
 
@@ -285,7 +285,7 @@ export function onOutput(terminalId: string, raw: string): void {
         const w = watches.get(terminalId);
         if (!w) return;
         w.idleTimer = null;
-        emit(terminalId, "idle", `${w.label} : plus de sortie depuis ${cfg.idleSec} s (commande terminée ?) - active pendant ${Math.round((w.lastOutput - started) / 1000)} s`);
+        emit(terminalId, "idle", `${w.label}: no output for ${cfg.idleSec}s (command finished?) - active for ${Math.round((w.lastOutput - started) / 1000)}s`);
       }, cfg.idleSec * 1000);
     }
   }
@@ -293,7 +293,7 @@ export function onOutput(terminalId: string, raw: string): void {
 
 /** The terminal ended: close its log, forget its alerts. */
 export function onExit(terminalId: string): void {
-  stopLog(terminalId, "session terminée");
-  if (watches.has(terminalId)) emit(terminalId, "activity", `${watches.get(terminalId)!.label} : session terminée`);
+  stopLog(terminalId, "session ended");
+  if (watches.has(terminalId)) emit(terminalId, "activity", `${watches.get(terminalId)!.label}: session ended`);
   clearWatch(terminalId);
 }

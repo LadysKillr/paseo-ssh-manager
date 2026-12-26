@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import { askConfirm } from "./confirm";
+import { tr } from "./i18n";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface DomBlob {
@@ -100,7 +101,7 @@ export function isTouchDevice(): boolean {
   }
 }
 
-export function confirmAction(title: string, message: string, destructiveLabel = "Confirmer"): Promise<boolean> {
+export function confirmAction(title: string, message: string, destructiveLabel = tr("Confirm")): Promise<boolean> {
   return askConfirm(title, message, destructiveLabel);
 }
 

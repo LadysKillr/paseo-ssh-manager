@@ -11,6 +11,7 @@ import { dialogStore } from "./dialog-store";
 import { lastScreens, ScreenLines } from "./terminal-view";
 import { errorMessage, isHovered, MONO, MONO_SURFACE, webProps, type AppTab, type Styles } from "./util";
 import { Btn, ErrorBox, IconBtn } from "./widgets";
+import { tr } from "./i18n";
 
 /** Home tab (MobaXterm welcome screen) and the workspace picker of the SSH page. */
 
@@ -28,12 +29,12 @@ export function WorkspacePicker({ s, paseo, open, onClose }: { s: Styles; paseo:
     onClose();
   };
   return (
-    <Modal title="Workspace des terminaux SSH" open={open} onOpenChange={(o) => !o && onClose()}>
+    <Modal title={tr("SSH terminals workspace")} open={open} onOpenChange={(o) => !o && onClose()}>
       <Modal.Content>
-        <Text style={s.modal.muted}>Les terminaux ouverts depuis cette page sont créés dans ce workspace Paseo (et visibles dans ses onglets).</Text>
+        <Text style={s.modal.muted}>{tr("Terminals opened from this page are created in this Paseo workspace (and visible in its tabs).")}</Text>
         <Pressable onPress={() => choose("")} style={[s.modal.row, { gap: 8, paddingVertical: 6 }]}>
           <Icon name={current === "" ? "CircleCheck" : "Circle"} size={16} color={s.modal.c.accent} />
-          <Text style={s.modal.text}>Dossier personnel de l'hôte Paseo (par défaut)</Text>
+          <Text style={s.modal.text}>{tr("Home folder of the Paseo host (default)")}</Text>
         </Pressable>
         {query.isLoading ? <ActivityIndicator color={s.modal.c.accent} /> : null}
         {query.error ? <ErrorBox s={s.modal} message={errorMessage(query.error)} /> : null}
@@ -92,15 +93,15 @@ export function Home({ s, servers, onOpen }: { s: Styles; servers: readonly Serv
           <Icon name="SquareTerminal" size={40} color={s.x.ssh} />
           <Text style={{ color: s.c.foreground, fontSize: 30, fontWeight: "300" }}>SSH Manager</Text>
         </View>
-        <Text style={s.muted}>Client SSH, navigateur SFTP et outils réseau pour Paseo</Text>
+        <Text style={s.muted}>{tr("SSH client, SFTP browser and network tools for Paseo")}</Text>
       </View>
       <View style={[s.row, { gap: 16, flexWrap: "wrap", justifyContent: "center" }]}>
-        <BigButton s={s} icon="MonitorCog" label="Nouvelle session" color={s.x.ssh} onPress={() => dialogStore.set({ kind: "new" })} />
+        <BigButton s={s} icon="MonitorCog" label={tr("New session")} color={s.x.ssh} onPress={() => dialogStore.set({ kind: "new" })} />
         <BigButton s={s} icon="FileDown" label="Importer MobaXterm" color={s.x.orange} onPress={() => dialogStore.set({ kind: "import-moba" })} />
         <BigButton s={s} icon="FileKey" label="Importer ~/.ssh/config" color={s.x.green} onPress={() => dialogStore.set({ kind: "import-ssh" })} />
       </View>
       <View style={{ width: "100%", maxWidth: 520, gap: 6 }}>
-        <Text style={[s.text, { fontWeight: "600" }]}>Sessions récentes</Text>
+        <Text style={[s.text, { fontWeight: "600" }]}>{tr("Recent sessions")}</Text>
         <View style={{ height: 1, backgroundColor: s.c.border }} />
         {recent.length === 0 ? <Text style={s.muted}>Aucune session récente. Double-cliquez une session dans "User sessions".</Text> : null}
         {recent.map((x) => (

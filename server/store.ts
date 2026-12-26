@@ -101,12 +101,12 @@ function writeServers(servers: StoredServer[]): void {
 
 export function getServer(id: string): StoredServer {
   const server = readServers().find((s) => s.id === id);
-  if (!server) throw new Error(`Serveur introuvable (${id})`);
+  if (!server) throw new Error(`Server not found (${id})`);
   return server;
 }
 
 function secretFile(id: string): string {
-  if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Identifiant invalide");
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Invalid id");
   return join(secretsDir(), id);
 }
 
